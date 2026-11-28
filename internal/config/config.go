@@ -59,8 +59,8 @@ type Config struct {
 		Password     string `yaml:"password"`
 
 		// Advanced options
-		TlsCertFile string `yaml:"tls_cert_file" validate:"omitempty,file"`
-		TlsKeyFile  string `yaml:"tls_key_file" validate:"omitempty,file"`
+		TlsCertFile string `yaml:"tls_cert_file" validate:"required_with=TlsKeyFile,omitempty,file"`
+		TlsKeyFile  string `yaml:"tls_key_file" validate:"required_with=TlsCertFile,omitempty,file"`
 	} `yaml:"rabbitmq"`
 
 	Webhook struct {
@@ -108,8 +108,11 @@ func eventSourcesValidator(sl validator.StructLevel) {
 			require(impl, "RabbitMq.Broker", conf.RabbitMq.Broker, conf.RabbitMq.Broker == "")
 			require(impl, "RabbitMq.QueueName", conf.RabbitMq.QueueName, conf.RabbitMq.QueueName == "")
 			require(impl, "RabbitMq.Vhost", conf.RabbitMq.Vhost, conf.RabbitMq.Vhost == "")
-			require(impl, "RabbitMq.Username", conf.RabbitMq.Username, conf.RabbitMq.Username == "")
-			require(impl, "RabbitMq.Password", conf.RabbitMq.Password, conf.RabbitMq.Password == "")
+			// a client certificate replaces username and password
+			if conf.RabbitMq.TlsCertFile == "" || conf.RabbitMq.TlsKeyFile == "" {
+				require(impl, "RabbitMq.Username", conf.RabbitMq.Username, conf.RabbitMq.Username == "")
+				require(impl, "RabbitMq.Password", conf.RabbitMq.Password, conf.RabbitMq.Password == "")
+			}
 		case "webhook_server":
 			require(impl, "Webhook.Address", conf.Webhook.Address, conf.Webhook.Address == "")
 		case "ticker":

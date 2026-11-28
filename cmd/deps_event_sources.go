@@ -78,7 +78,6 @@ func buildRabbitMq(conf *config.Config) (*rabbitmq.RabbitMqEventListener, error)
 		Vhost:      conf.RabbitMq.Vhost,
 		CertFile:   conf.RabbitMq.TlsCertFile,
 		KeyFile:    conf.RabbitMq.TlsKeyFile,
-		UseSsl:     false,
 	}
 
 	return rabbitmq.New(conn, conf.RabbitMq.QueueName, opts...)

@@ -2,8 +2,11 @@ package rabbitmq
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"strconv"
 	"sync"
 
@@ -21,10 +24,15 @@ type RabbitMqConnection struct {
 	Username   string
 	Password   string
 	Vhost      string
-	UseSsl     bool
 
+	// CertFile and KeyFile enable TLS and authenticate with the client certificate (SASL EXTERNAL) instead of username
+	// and password.
 	CertFile string
 	KeyFile  string
+}
+
+func (c RabbitMqConnection) usesClientCert() bool {
+	return len(c.CertFile) > 0 && len(c.KeyFile) > 0
 }
 
 type RabbitMqEventListener struct {
@@ -53,16 +61,40 @@ func New(conn RabbitMqConnection, queueName string, opts ...RabbitMqOpts) (*Rabb
 }
 
 func (e *RabbitMqEventListener) buildConnectionString() string {
-	protocol := "amqp"
-	if e.connection.UseSsl {
-		protocol = "amqps"
+	u := url.URL{
+		Scheme: "amqp",
+		Host:   e.connection.BrokerHost,
+		Path:   "/" + e.connection.Vhost,
 	}
 
-	if len(e.connection.CertFile) > 0 && len(e.connection.KeyFile) > 0 {
-		return fmt.Sprintf("amqps://%s:%d/%s", e.connection.BrokerHost, e.connection.Port, e.connection.Vhost)
+	// without a port, amqp uses the default port of the scheme
+	if e.connection.Port > 0 {
+		u.Host = net.JoinHostPort(e.connection.BrokerHost, strconv.Itoa(e.connection.Port))
 	}
 
-	return fmt.Sprintf("%s://%s:%s@%s:%d/%s", protocol, e.connection.Username, e.connection.Password, e.connection.BrokerHost, e.connection.Port, e.connection.Vhost)
+	if e.connection.usesClientCert() {
+		u.Scheme = "amqps"
+	} else {
+		u.User = url.UserPassword(e.connection.Username, e.connection.Password)
+	}
+
+	return u.String()
+}
+
+func (e *RabbitMqEventListener) dial() (*amqp.Connection, error) {
+	if !e.connection.usesClientCert() {
+		return amqp.Dial(e.buildConnectionString())
+	}
+
+	cert, err := tls.LoadX509KeyPair(e.connection.CertFile, e.connection.KeyFile)
+	if err != nil {
+		return nil, backoff.Permanent(fmt.Errorf("could not load client certificate: %w", err))
+	}
+
+	return amqp.DialTLS_ExternalAuth(e.buildConnectionString(), &tls.Config{
+		Certificates: []tls.Certificate{cert},
+		MinVersion:   tls.VersionTLS12,
+	})
 }
 
 func (e *RabbitMqEventListener) Listen(ctx context.Context, eventChan chan events.EventSyncRequest, wg *sync.WaitGroup) error {
@@ -106,7 +138,7 @@ func recordError(err error) {
 
 // nolint: cyclop
 func (e *RabbitMqEventListener) listen(ctx context.Context, eventChan chan events.EventSyncRequest) error {
-	conn, err := amqp.Dial(e.buildConnectionString())
+	conn, err := e.dial()
 	if err != nil {
 		return err
 	}

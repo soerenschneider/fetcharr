@@ -119,6 +119,31 @@ func TestValidateEventSources(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "rabbitmq with client cert instead of password",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"rabbitmq"}
+				conf.RabbitMq.Broker = "broker"
+				conf.RabbitMq.QueueName = "downloads"
+				conf.RabbitMq.Vhost = "/"
+				conf.RabbitMq.TlsCertFile = "/etc/hosts"
+				conf.RabbitMq.TlsKeyFile = "/etc/hosts"
+			},
+			wantErr: false,
+		},
+		{
+			name: "rabbitmq with cert but no key",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"rabbitmq"}
+				conf.RabbitMq.Broker = "broker"
+				conf.RabbitMq.QueueName = "downloads"
+				conf.RabbitMq.Vhost = "/"
+				conf.RabbitMq.Username = "fetcharr"
+				conf.RabbitMq.Password = "secret"
+				conf.RabbitMq.TlsCertFile = "/etc/hosts"
+			},
+			wantErr: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

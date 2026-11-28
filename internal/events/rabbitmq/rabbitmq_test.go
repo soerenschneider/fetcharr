@@ -81,3 +81,42 @@ func TestRecordError(t *testing.T) {
 		t.Errorf("counter increased by %v, want 1", got)
 	}
 }
+
+func TestBuildConnectionString(t *testing.T) {
+	tests := []struct {
+		name string
+		conn RabbitMqConnection
+		want amqp.URI
+	}{
+		{
+			name: "password auth",
+			conn: RabbitMqConnection{BrokerHost: "broker", Port: 5673, Username: "fetcharr", Password: "p@ss/word", Vhost: "prod"},
+			want: amqp.URI{Scheme: "amqp", Host: "broker", Port: 5673, Username: "fetcharr", Password: "p@ss/word", Vhost: "prod"},
+		},
+		{
+			name: "default port and vhost",
+			conn: RabbitMqConnection{BrokerHost: "broker", Username: "fetcharr", Password: "secret", Vhost: "/"},
+			want: amqp.URI{Scheme: "amqp", Host: "broker", Port: 5672, Username: "fetcharr", Password: "secret", Vhost: "/"},
+		},
+		{
+			name: "client cert",
+			conn: RabbitMqConnection{BrokerHost: "broker", Vhost: "prod", CertFile: "cert.pem", KeyFile: "key.pem"},
+			// amqp fills in its default credentials, they are not used with SASL EXTERNAL
+			want: amqp.URI{Scheme: "amqps", Host: "broker", Port: 5671, Username: "guest", Password: "guest", Vhost: "prod"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := &RabbitMqEventListener{connection: tt.conn}
+
+			got, err := amqp.ParseURI(e.buildConnectionString())
+			if err != nil {
+				t.Fatalf("ParseURI() error = %v", err)
+			}
+			if got.Scheme != tt.want.Scheme || got.Host != tt.want.Host || got.Port != tt.want.Port ||
+				got.Username != tt.want.Username || got.Password != tt.want.Password || got.Vhost != tt.want.Vhost {
+				t.Errorf("got %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
