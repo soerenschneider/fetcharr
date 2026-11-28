@@ -1,0 +1,12 @@
+---
+cache-dir: $HOME/.cache/trivy
+exit-code: 1
+scan:
+  scanners:
+    - vuln
+    - secret
+    - misconfig
+ignorefile: .trivyignore.yaml
+severity:
+  - HIGH
+  - CRITICAL
