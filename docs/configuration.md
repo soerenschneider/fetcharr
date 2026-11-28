@@ -39,17 +39,17 @@
 | `DisableTls`       | Connect to the brokers without TLS (default is false).                       | `"disable_tls"`         | Bool                 | Yes      |
 
 ### RabbitMq Object
-| Field Name     | Description                                                                   | YAML Key          | Data Type          | Optional |
-|----------------|-------------------------------------------------------------------------------|-------------------|--------------------|----------|
-| `Broker`       | The list of Kafka brokers (required if `"kafka"` is in `EventSourceImpl`).    | `"broker"`        | string             | No       |
-| `Port`         | The Kafka topic (required if `"kafka"` is in `EventSourceImpl`).              | `"port"`          | Integer            | No       |
-| `QueueName`    | The Kafka consumer group ID (required if `"kafka"` is in `EventSourceImpl`).  | `"queue"`         | String             | No       |
-| `Vhost`        | The Kafka partition (optional, default is 0).                                 | `"vhost"`         | String             | No       |
-| `ConsumerName` | The Kafka partition (optional, default is 0).                                 | `"consumer"`      | String             | Yes      |
-| `Username`     | The Kafka partition (optional, default is 0).                                 | `"username"`      | String             | No       |
-| `Password`     | The Kafka partition (optional, default is 0).                                 | `"password"`      | String             | No       |
-| `TlsCertFile`  | The TLS certificate file path for Kafka (optional).                           | `"tls_cert_file"` | String (File Path) | Yes      |
-| `TlsKeyFile`   | The TLS key file path for Kafka (optional).                                   | `"tls_key_file"`  | String (File Path) | Yes      |
+| Field Name     | Description                                                                                              | YAML Key          | Data Type          | Optional |
+|----------------|----------------------------------------------------------------------------------------------------------|-------------------|--------------------|----------|
+| `Broker`       | Hostname of the RabbitMQ broker.                                                                         | `"broker"`        | String             | No       |
+| `Port`         | Port of the RabbitMQ broker (default is 5672, or 5671 when using a client certificate).                 | `"port"`          | Integer            | Yes      |
+| `QueueName`    | Name of the queue to consume sync requests from.                                                         | `"queue"`         | String             | No       |
+| `Vhost`        | The virtual host to connect to.                                                                          | `"vhost"`         | String             | No       |
+| `ConsumerName` | Consumer tag (default is "fetcharr").                                                                    | `"consumer"`      | String             | Yes      |
+| `Username`     | Username to authenticate with (not required when using a client certificate).                           | `"username"`      | String             | Yes      |
+| `Password`     | Password to authenticate with (not required when using a client certificate).                           | `"password"`      | String             | Yes      |
+| `TlsCertFile`  | Client certificate file. If set together with `TlsKeyFile`, connects via TLS and authenticates with the certificate (SASL EXTERNAL). | `"tls_cert_file"` | String (File Path) | Yes      |
+| `TlsKeyFile`   | Client key file for `TlsCertFile`.                                                                       | `"tls_key_file"`  | String (File Path) | Yes      |
 
 ### Webhook Event Source Object
 | Field Name      | Description                                                                        | YAML Key                | Data Type            | Optional     |
