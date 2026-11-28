@@ -6,6 +6,7 @@
 | `SyncerImpl`      | The syncer implementation (currently only "rsync" is supported)                             | `"syncer_impl"`  | String               | No       |
 | `Hooks`           | Defines hooks that are supposed to be run at certain stages                                 | `"hooks"`        | Array of Hooks       | Yes      |
 | `EventSourceImpl` | An array of event source implementations. Valid choices are "kafka", "webhook" and "ticker" | `"events_impl"`  | Array of strings     | Yes      |
+| `CooldownTimer`   | Minimum duration between the end of a sync and the start of the next one. Events received in the meantime are coalesced into a single follow-up sync. Defaults to 30s | `"cooldown_timer"` | Duration | Yes |
 | `MetricsAddr`     | The metrics server address (optional, must be in the format "host:port").                   | `"metrics_addr"` | String (TCP Address) | Yes      |
 | `Rsync`           | Configuration for the Rsync syncer                                                          | `"rsync"`        | Object               | No       |
 | `Kafka`           | Kafka event source configuration                                                            | `"kafka"`        | Kafka (see below)    | Yes      |

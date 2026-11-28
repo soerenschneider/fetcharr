@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -21,14 +20,15 @@ const defaultCooldownDuration = 30 * time.Second
 
 type Fetcharr struct {
 	syncer        syncer.Syncer
-	wantsSync     atomic.Bool
 	once          sync.Once
 	syncerTimeout time.Duration
 
+	// cooldownTimer is the minimum duration between the end of a sync and the start of the next one.
 	cooldownTimer time.Duration
 
-	mut       sync.Mutex
 	eventChan chan events.EventSyncRequest
+	// pending holds at most one queued sync, events arriving while a sync is already queued are coalesced into it.
+	pending chan struct{}
 
 	hooks hooks.HookExectuor
 }
@@ -44,6 +44,7 @@ func NewFetcharr(syncer syncer.Syncer, events chan events.EventSyncRequest, opts
 		syncer:        syncer,
 		syncerTimeout: defaultSyncerTimeout,
 		eventChan:     events,
+		pending:       make(chan struct{}, 1),
 		cooldownTimer: defaultCooldownDuration,
 	}
 
@@ -63,25 +64,16 @@ func (r *Fetcharr) Start(ctx context.Context, wg *sync.WaitGroup) error {
 	}
 
 	r.once.Do(func() {
+		// one for the event loop below, one for the sync loop
+		wg.Add(2)
 		defer wg.Done()
-		wg.Add(1)
-		r.work(ctx)
+
+		go r.syncLoop(ctx, wg)
 
 		for {
 			select {
 			case event := <-r.eventChan:
-				metrics.EventsReceived.WithLabelValues(event.Source).Inc()
-				metrics.EventReceivedTimestamp.WithLabelValues(event.Source).SetToCurrentTime()
-
-				if r.wantsSync.CompareAndSwap(false, true) {
-					log.Debug().Msg("Setting wantsSync=true")
-					go func() {
-						r.work(ctx)
-					}()
-				} else {
-					metrics.EventsIgnored.WithLabelValues(event.Source).Inc()
-					log.Info().Str("event_source", event.Source).Msg("Discarded event due to cooldown timer")
-				}
+				r.handleEvent(event)
 			case <-ctx.Done():
 				log.Info().Msg("Stopping runner...")
 				return
@@ -92,25 +84,54 @@ func (r *Fetcharr) Start(ctx context.Context, wg *sync.WaitGroup) error {
 	return nil
 }
 
-func (r *Fetcharr) work(ctx context.Context) {
-	r.mut.Lock()
-	defer r.mut.Unlock()
+// handleEvent queues a sync without blocking, so a running sync never holds up event sources.
+func (r *Fetcharr) handleEvent(event events.EventSyncRequest) {
+	metrics.EventsReceived.WithLabelValues(event.Source).Inc()
+	metrics.EventReceivedTimestamp.WithLabelValues(event.Source).SetToCurrentTime()
 
-	log.Info().Msg("Checking if a new run is needed")
-	if r.wantsSync.Load() {
-		log.Info().Int64("cooldown-dur", int64(r.cooldownTimer.Seconds())).Msg("Syncing and entering cooldown phase")
-
-		cooldownCtx, cancel := context.WithTimeout(ctx, r.cooldownTimer)
-		go func() {
-			defer cancel()
-			<-cooldownCtx.Done()
-			r.wantsSync.Store(false)
-		}()
-	} else {
-		log.Info().Msg("No request to sync")
-		return
+	select {
+	case r.pending <- struct{}{}:
+		log.Debug().Str("event_source", event.Source).Msg("Queued sync")
+	default:
+		metrics.EventsIgnored.WithLabelValues(event.Source).Inc()
+		log.Info().Str("event_source", event.Source).Msg("Sync already queued, coalescing event")
 	}
+}
 
+// syncLoop runs queued syncs one at a time, keeping at least cooldownTimer between them.
+func (r *Fetcharr) syncLoop(ctx context.Context, wg *sync.WaitGroup) {
+	defer wg.Done()
+
+	var lastSyncFinished time.Time
+	for {
+		select {
+		case <-r.pending:
+		case <-ctx.Done():
+			return
+		}
+
+		if wait := r.cooldownTimer - time.Since(lastSyncFinished); wait > 0 {
+			log.Info().Msgf("In cooldown phase, delaying sync by %v", wait.Round(time.Second))
+			select {
+			case <-time.After(wait):
+			case <-ctx.Done():
+				return
+			}
+		}
+
+		// Events received up to this point are covered by the upcoming sync, events received
+		// while syncing queue another one.
+		select {
+		case <-r.pending:
+		default:
+		}
+
+		r.runSync(ctx)
+		lastSyncFinished = time.Now()
+	}
+}
+
+func (r *Fetcharr) runSync(ctx context.Context) {
 	metrics.MostRecentSync.SetToCurrentTime()
 	ctx, cancel := context.WithTimeout(ctx, r.syncerTimeout)
 	defer cancel()
