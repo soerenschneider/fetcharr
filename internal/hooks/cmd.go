@@ -40,7 +40,7 @@ func (c *CmdHook) Run(ctx context.Context, _ *HookData) error {
 
 			err := cmd.Run()
 			if err != nil {
-				errs = multierr.Append(errs, fmt.Errorf("hook %q, cmd %q (#%d): %s", c.conf.Name, args[0], index, stdErr.String()))
+				errs = multierr.Append(errs, fmt.Errorf("hook %q, cmd %q (#%d): %s", c.conf.Name, split[0], index, stdErr.String()))
 			}
 		}
 	}
