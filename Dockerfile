@@ -16,9 +16,13 @@ RUN GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
 
 FROM alpine:3.22.0
 
+RUN adduser -D fetcharr
+
 LABEL maintainer="soerenschneider"
 # rsync and ssh are needed to fetch from the seedbox
 RUN apk add --no-cache rsync openssh-client
 COPY --from=build /fetcharr /fetcharr
+
+USER fetcharr
 
 ENTRYPOINT ["/fetcharr"]
