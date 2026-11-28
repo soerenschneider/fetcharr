@@ -157,3 +157,16 @@ _Operation completed successfully._`,
 		})
 	}
 }
+
+func TestNewGotifyClientTokenFile(t *testing.T) {
+	conf := &config.GotifyConfig{Name: "gotify", Url: "http://gotify", Stage: config.POST_FAILURE, TokenFile: writeTokenFile(t)}
+
+	client, err := NewGotifyClient(http.DefaultClient, conf)
+	if err != nil {
+		t.Fatalf("NewGotifyClient() error = %v", err)
+	}
+
+	if client.token != "secret" {
+		t.Errorf("token = %q, want %q", client.token, "secret")
+	}
+}

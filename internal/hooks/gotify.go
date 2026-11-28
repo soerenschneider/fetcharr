@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"text/template"
 
 	"github.com/soerenschneider/fetcharr/internal/config"
@@ -38,7 +39,7 @@ func NewGotifyClient(client *http.Client, conf *config.GotifyConfig) (*GotifyCli
 		if err != nil {
 			return nil, err
 		}
-		token = string(tokenRaw)
+		token = strings.TrimSpace(string(tokenRaw))
 	}
 
 	templ, err := BuildGotifyTemplate(conf)

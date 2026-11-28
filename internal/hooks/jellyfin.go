@@ -79,10 +79,10 @@ func NewJellyfinClient(conf *config.JellyfinConfig, client *http.Client) (*Jelll
 		if err != nil {
 			return nil, err
 		}
-		token = string(tokenRaw)
+		token = strings.TrimSpace(string(tokenRaw))
 	}
 
-	if strings.TrimSpace(conf.Token) == "" {
+	if strings.TrimSpace(token) == "" {
 		return nil, fmt.Errorf("jellyfin: token must not be empty")
 	}
 	if strings.TrimSpace(conf.Url) == "" {
