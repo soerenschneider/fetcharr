@@ -76,6 +76,27 @@ func TestValidateEventSources(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name: "kafka with partition instead of group",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"kafka"}
+				conf.Kafka.Brokers = []string{"broker:9092"}
+				conf.Kafka.Topic = "downloads"
+				conf.Kafka.Partition = 2
+			},
+			wantErr: false,
+		},
+		{
+			name: "kafka with partition and group",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"kafka"}
+				conf.Kafka.Brokers = []string{"broker:9092"}
+				conf.Kafka.Topic = "downloads"
+				conf.Kafka.GroupId = "fetcharr"
+				conf.Kafka.Partition = 2
+			},
+			wantErr: true,
+		},
+		{
 			name: "rabbitmq without password",
 			mutate: func(conf *Config) {
 				conf.EventSourceImpl = []string{"rabbitmq"}

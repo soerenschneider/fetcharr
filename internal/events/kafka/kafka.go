@@ -36,10 +36,6 @@ func NewReader(brokers []string, topic string, groupId string, opts ...KafkaRead
 		return nil, errors.New("empty topic supplied")
 	}
 
-	if len(groupId) == 0 {
-		return nil, errors.New("empty groupId supplied")
-	}
-
 	kafka := &KafkaReader{
 		topic:   topic,
 		brokers: brokers,
@@ -50,6 +46,11 @@ func NewReader(brokers []string, topic string, groupId string, opts ...KafkaRead
 	for _, opt := range opts {
 		err := opt(kafka)
 		errs = multierr.Append(errs, err)
+	}
+
+	// kafka-go panics if both are set, a consumer group gets its partitions assigned by the broker
+	if kafka.partition > 0 && len(kafka.groupId) > 0 {
+		errs = multierr.Append(errs, errors.New("partition and groupId are mutually exclusive"))
 	}
 
 	return kafka, errs

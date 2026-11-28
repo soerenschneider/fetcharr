@@ -42,7 +42,7 @@ type Config struct {
 		GroupId string   `yaml:"group_id"`
 
 		// Advanced options
-		Partition   int    `yaml:"partition" validate:"gte=0"`
+		Partition   int    `yaml:"partition" validate:"gte=0,excluded_with=GroupId"`
 		TlsCertFile string `yaml:"tls_cert_file" validate:"omitempty,file"`
 		TlsKeyFile  string `yaml:"tls_key_file" validate:"omitempty,file"`
 	} `yaml:"kafka"`
@@ -103,7 +103,6 @@ func eventSourcesValidator(sl validator.StructLevel) {
 		case "kafka":
 			require(impl, "Kafka.Brokers", conf.Kafka.Brokers, len(conf.Kafka.Brokers) == 0)
 			require(impl, "Kafka.Topic", conf.Kafka.Topic, conf.Kafka.Topic == "")
-			require(impl, "Kafka.GroupId", conf.Kafka.GroupId, conf.Kafka.GroupId == "")
 		case "rabbitmq":
 			require(impl, "RabbitMq.Broker", conf.RabbitMq.Broker, conf.RabbitMq.Broker == "")
 			require(impl, "RabbitMq.QueueName", conf.RabbitMq.QueueName, conf.RabbitMq.QueueName == "")

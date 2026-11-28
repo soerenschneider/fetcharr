@@ -32,8 +32,8 @@
 |--------------------|------------------------------------------------------------------------------|-------------------------|----------------------|----------|
 | `Brokers`          | The list of Kafka brokers (required if `"kafka"` is in `EventSourceImpl`).   | `"brokers"`             | Array of strings     | No       |
 | `Topic`            | The Kafka topic (required if `"kafka"` is in `EventSourceImpl`).             | `"topic"`               | String               | No       |
-| `GroupId`          | The Kafka consumer group ID (required if `"kafka"` is in `EventSourceImpl`). | `"group_id"`            | String               | No       |
-| `Partition`        | The Kafka partition (optional, default is 0).                                | `"partition"`           | Integer              | Yes      |
+| `GroupId`          | The Kafka consumer group ID. Can not be used together with `Partition`.      | `"group_id"`            | String               | Yes      |
+| `Partition`        | The Kafka partition to read from without a consumer group (default is 0).   | `"partition"`           | Integer              | Yes      |
 | `TlsCertFile`      | The TLS certificate file path for Kafka (optional).                          | `"tls_cert_file"`       | String (File Path)   | Yes      |
 | `TlsKeyFile`       | The TLS key file path for Kafka (optional).                                  | `"tls_key_file"`        | String (File Path)   | Yes      |
 
