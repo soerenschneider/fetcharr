@@ -1,0 +1,21 @@
+## 📊 Transfer Summary
+
+**Files processed:** {{ .Stats.NumFiles }}
+- 🔄 Transferred: {{ .Stats.NumTransferredFiles }}
+- 📦 Total file size: {{ .Stats.TotalFileSizeHumanized }}
+
+---
+
+### 📁 File Details
+{{- if .Stats.Files }}
+The following files were involved:
+{{- range .Stats.Files }}
+- {{ . }}
+{{- end }}
+{{- else }}
+_No files listed._
+{{- end }}
+
+---
+
+_Operation completed successfully._

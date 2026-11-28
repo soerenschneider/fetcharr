@@ -9,7 +9,6 @@ import (
 
 	"github.com/rs/zerolog/log"
 	"github.com/soerenschneider/fetcharr/internal/config"
-	"github.com/soerenschneider/fetcharr/internal/syncer"
 	"go.uber.org/multierr"
 )
 
@@ -21,7 +20,7 @@ func NewCmdHook(conf config.CmdHookConfig) (*CmdHook, error) {
 	return &CmdHook{conf: conf}, nil
 }
 
-func (c *CmdHook) Run(ctx context.Context, _ *syncer.Stats) error {
+func (c *CmdHook) Run(ctx context.Context, _ *HookData) error {
 	var errs error
 	for index, hook := range c.conf.Cmds {
 		if !*c.conf.StopOnError || errs == nil {

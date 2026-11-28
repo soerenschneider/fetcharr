@@ -7,8 +7,10 @@ import (
 )
 
 const (
-	WebhookType = "webhook"
-	CmdHookType = "cmd"
+	WebhookType      = "webhook"
+	CmdHookType      = "cmd"
+	GotifyHookType   = "gotify"
+	JellyfinHookType = "jellyfin"
 )
 
 type HookConfig interface {
@@ -16,6 +18,55 @@ type HookConfig interface {
 	GetName() string
 	GetStage() Stage
 	ExitOnErr() bool
+}
+
+type JellyfinConfig struct {
+	Name      string `yaml:"name" validate:"required"`
+	Stage     Stage  `yaml:"stage"`
+	Url       string `yaml:"url" validate:"required,url"`
+	Token     string `yaml:"token" validate:"required_without=TokenFile"`
+	TokenFile string `yaml:"token_file" validate:"required_without=Token,omitempty,file"`
+}
+
+func (w *JellyfinConfig) GetStage() Stage {
+	return w.Stage
+}
+
+func (w *JellyfinConfig) GetName() string {
+	return w.Name
+}
+
+func (w *JellyfinConfig) GetType() string {
+	return JellyfinHookType
+}
+
+func (w *JellyfinConfig) ExitOnErr() bool {
+	return false
+}
+
+func (w *GotifyConfig) GetStage() Stage {
+	return w.Stage
+}
+
+func (w *GotifyConfig) GetName() string {
+	return w.Name
+}
+
+func (w *GotifyConfig) GetType() string {
+	return GotifyHookType
+}
+
+func (w *GotifyConfig) ExitOnErr() bool {
+	return false
+}
+
+type GotifyConfig struct {
+	Name         string `yaml:"name" validate:"required"`
+	Stage        Stage  `yaml:"stage"`
+	Url          string `yaml:"url" validate:"required,url"`
+	Token        string `yaml:"token" validate:"required_without=TokenFile"`
+	TokenFile    string `yaml:"token_file" validate:"required_without=Token,omitempty,file"`
+	TemplateFile string `yaml:"template_file" validate:"omitempty,file"`
 }
 
 type WebhookConfig struct {
@@ -91,6 +142,18 @@ func (c *HookConfigContainer) UnmarshalYAML(node *yaml.Node) error {
 		c.HookConfig = hook
 	case CmdHookType:
 		hook := getDefaultCmdHookConfig()
+		if err := node.Decode(hook); err != nil {
+			return err
+		}
+		c.HookConfig = hook
+	case GotifyHookType:
+		hook := &GotifyConfig{}
+		if err := node.Decode(hook); err != nil {
+			return err
+		}
+		c.HookConfig = hook
+	case JellyfinHookType:
+		hook := &JellyfinConfig{}
 		if err := node.Decode(hook); err != nil {
 			return err
 		}

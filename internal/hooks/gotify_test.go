@@ -1,0 +1,159 @@
+package hooks
+
+import (
+	"net/http"
+	"testing"
+	"text/template"
+
+	"github.com/soerenschneider/fetcharr/internal/config"
+	"github.com/soerenschneider/fetcharr/internal/syncer"
+)
+
+func Test_buildTemplate(t *testing.T) {
+	type args struct {
+		conf *config.GotifyConfig
+	}
+	tests := []struct {
+		name    string
+		args    args
+		wantErr bool
+	}{
+		{
+			name: "build template for post_failure",
+			args: args{
+				conf: &config.GotifyConfig{
+					Stage: config.POST_FAILURE,
+				},
+			},
+			wantErr: false,
+		},
+		{
+			name: "build template for post_failure",
+			args: args{
+				conf: &config.GotifyConfig{
+					Stage: config.POST_SUCCESS_TRANSFER,
+				},
+			},
+			wantErr: false,
+		},
+		{
+			name: "no template available for pre",
+			args: args{
+				conf: &config.GotifyConfig{
+					Stage: config.PRE,
+				},
+			},
+			wantErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := BuildGotifyTemplate(tt.args.conf)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("BuildGotifyTemplate() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+		})
+	}
+}
+
+func mustBuildTemplate(conf *config.GotifyConfig) *template.Template {
+	template, err := BuildGotifyTemplate(conf)
+	if err != nil {
+		panic(err)
+	}
+	return template
+}
+
+func TestGotifyClient_template(t *testing.T) {
+	type fields struct {
+		client *http.Client
+		token  string
+		conf   *config.GotifyConfig
+		templ  *template.Template
+	}
+	type args struct {
+		data *HookData
+	}
+	tests := []struct {
+		name    string
+		fields  fields
+		args    args
+		want    string
+		wantErr bool
+	}{
+		{
+			name: "",
+			fields: fields{
+				templ: mustBuildTemplate(&config.GotifyConfig{Stage: config.POST_FAILURE}),
+			},
+			args: args{
+				data: &HookData{},
+			},
+			want: `## 📊 Fetcharr failure
+
+_Operation failed._`,
+			wantErr: false,
+		},
+		{
+			name: "",
+			fields: fields{
+				templ: mustBuildTemplate(&config.GotifyConfig{Stage: config.POST_SUCCESS_TRANSFER}),
+			},
+			args: args{
+				data: &HookData{
+					Stage: "",
+					Err:   nil,
+					Stats: &syncer.Stats{
+						Files:                       []string{"file1.txt", "file2.txt"},
+						NumFiles:                    2,
+						NumCreatedFiles:             2,
+						NumDeletedFiles:             0,
+						NumTransferredFiles:         2,
+						TotalFileSize:               512,
+						TotalBytesSent:              32,
+						TotalBytesReceived:          530,
+						TotalFileSizeHumanized:      "512 MB",
+						TotalBytesSentHumanized:     "",
+						TotalBytesReceivedHumanized: "512 MB",
+					},
+				},
+			},
+			want: `## 📊 Transfer Summary
+
+**Files processed:** 2
+- 🔄 Transferred: 2
+- 📦 Total file size: 512 MB
+
+---
+
+### 📁 File Details
+The following files were involved:
+- file1.txt
+- file2.txt
+
+---
+
+_Operation completed successfully._`,
+			wantErr: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := &GotifyClient{
+				client: tt.fields.client,
+				token:  tt.fields.token,
+				conf:   tt.fields.conf,
+				templ:  tt.fields.templ,
+			}
+			got, err := w.template(tt.args.data)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("template() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if got != tt.want {
+				t.Errorf("template() got = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

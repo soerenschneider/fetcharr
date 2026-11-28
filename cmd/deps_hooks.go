@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/hashicorp/go-retryablehttp"
 	"github.com/rs/zerolog/log"
@@ -16,6 +17,19 @@ var (
 	client *http.Client
 )
 
+func DefaultHTTPClient() *http.Client {
+	transport := &http.Transport{
+		MaxIdleConns:        10,
+		IdleConnTimeout:     90 * time.Second,
+		TLSHandshakeTimeout: 10 * time.Second,
+		DisableCompression:  false,
+	}
+	return &http.Client{
+		Transport: transport,
+		Timeout:   30 * time.Second,
+	}
+}
+
 func buildHooks(hooksConf []config.HookConfigContainer) ([]hooks.Hook, error) {
 	var errs error
 	var builtHooks []hooks.Hook
@@ -27,11 +41,19 @@ func buildHooks(hooksConf []config.HookConfigContainer) ([]hooks.Hook, error) {
 		case config.WebhookType:
 			conf := h.HookConfig.(*config.WebhookConfig)
 			hook, err = buildWebhookClient(*conf)
-			log.Debug().Msgf("Built webhook %q for stage %q", hook.GetName(), hook.GetStage())
+			log.Debug().Msgf("Built cmd %q for stage %q", conf.Name, conf.Stage)
 		case config.CmdHookType:
 			conf := h.HookConfig.(*config.CmdHookConfig)
 			hook, err = hooks.NewCmdHook(*conf)
-			log.Debug().Msgf("Built cmd %q for stage %q", hook.GetName(), hook.GetStage())
+			log.Debug().Msgf("Built cmd %q for stage %q", conf.Name, conf.Stage)
+		case config.GotifyHookType:
+			conf := h.HookConfig.(*config.GotifyConfig)
+			hook, err = buildGotifyClient(*conf)
+			log.Debug().Msgf("Built cmd %q for stage %q", conf.Name, conf.Stage)
+		case config.JellyfinHookType:
+			conf := h.HookConfig.(*config.JellyfinConfig)
+			hook, err = buildJellyfinClient(*conf)
+			log.Debug().Msgf("Built cmd %q for stage %q", conf.Name, conf.Stage)
 		}
 
 		if err != nil {
@@ -44,14 +66,27 @@ func buildHooks(hooksConf []config.HookConfigContainer) ([]hooks.Hook, error) {
 	return builtHooks, errs
 }
 
-func buildWebhookClient(conf config.WebhookConfig) (*hooks.WebhookClient, error) {
+func initHttpClient() {
 	once.Do(func() {
 		c := retryablehttp.NewClient()
 		c.Logger = &ZerologAdapter{}
 		client = c.StandardClient()
 	})
+}
 
+func buildWebhookClient(conf config.WebhookConfig) (*hooks.WebhookClient, error) {
+	initHttpClient()
 	return hooks.NewWebhookClient(client, conf)
+}
+
+func buildGotifyClient(conf config.GotifyConfig) (*hooks.GotifyClient, error) {
+	initHttpClient()
+	return hooks.NewGotifyClient(client, &conf)
+}
+
+func buildJellyfinClient(conf config.JellyfinConfig) (*hooks.JelllyfinClient, error) {
+	initHttpClient()
+	return hooks.NewJellyfinClient(&conf, client)
 }
 
 type ZerologAdapter struct {

@@ -2,8 +2,8 @@ package main
 
 import (
 	"errors"
-	"time"
 
+	"github.com/rs/zerolog/log"
 	"github.com/soerenschneider/fetcharr/internal"
 	"github.com/soerenschneider/fetcharr/internal/config"
 	"github.com/soerenschneider/fetcharr/internal/events"
@@ -21,7 +21,17 @@ func buildSyncer(conf *config.Config) (syncer.Syncer, error) {
 
 func buildApp(conf *config.Config, syncImpl syncer.Syncer, events chan events.EventSyncRequest) (*internal.Fetcharr, error) {
 	var opts []internal.FetcharrOpts
-	opts = append(opts, internal.WithTimeout(6*time.Hour))
+
+	if conf.Timeout != 0 {
+		log.Info().Msgf("Sync timeout set to %s", conf.Timeout)
+		opts = append(opts, internal.WithTimeout(conf.Timeout))
+	}
+
+	if conf.CooldownTimer != 0 {
+		log.Info().Msgf("Cooldown timer set to %s", conf.CooldownTimer)
+		opts = append(opts, internal.WithCooldownTimer(conf.CooldownTimer))
+	}
+
 	if len(conf.Hooks) > 0 {
 		hooks, err := buildHooks(conf.Hooks)
 		if err != nil {

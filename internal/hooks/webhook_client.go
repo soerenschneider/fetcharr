@@ -33,8 +33,8 @@ func NewWebhookClient(client *http.Client, conf config.WebhookConfig) (*WebhookC
 	return w, nil
 }
 
-func (w *WebhookClient) Run(ctx context.Context, stats *syncer.Stats) error {
-	data, err := w.getData(stats)
+func (w *WebhookClient) Run(ctx context.Context, hookData *HookData) error {
+	data, err := w.getData(hookData.Stats)
 	if err != nil {
 		return err
 	}

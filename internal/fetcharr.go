@@ -128,7 +128,12 @@ func (r *Fetcharr) work(ctx context.Context) {
 	defer cancel()
 
 	if r.hooks.HasHooksDefined() {
-		err := r.hooks.Run(ctx, config.PRE, nil)
+		hookData := &hooks.HookData{
+			Stage: config.PRE,
+			Err:   nil,
+			Stats: nil,
+		}
+		err := r.hooks.Run(ctx, hookData)
 		if err != nil {
 			log.Error().Err(err).Msg("errors while running pre hooks")
 		}
@@ -147,7 +152,12 @@ func (r *Fetcharr) work(ctx context.Context) {
 	}
 
 	if r.hooks.HasHooksDefined() {
-		err := r.hooks.Run(ctx, detectStage(err, stats), stats)
+		hookData := &hooks.HookData{
+			Stage: detectStage(err, stats),
+			Err:   err,
+			Stats: stats,
+		}
+		err := r.hooks.Run(ctx, hookData)
 		if err != nil {
 			log.Error().Err(err).Msg("errors while running post hooks")
 		}
