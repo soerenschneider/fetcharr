@@ -15,6 +15,13 @@ import (
 
 const defaultTimeout = 10 * time.Second
 
+// readErrorBackoff is the pause after a failed read, so persistent errors like unreachable brokers don't spin.
+var readErrorBackoff = 5 * time.Second
+
+type messageReader interface {
+	ReadMessage(ctx context.Context) (kafka.Message, error)
+}
+
 type KafkaReader struct {
 	brokers   []string
 	topic     string
@@ -73,34 +80,42 @@ func (k *KafkaReader) Listen(ctx context.Context, eventChan chan events.EventSyn
 		Dialer:    k.dialer(),
 	})
 
-	continueConsuming := true
-	for continueConsuming {
-		select {
-		case <-ctx.Done():
-			log.Info().Msg("Kafka received signal")
-			continueConsuming = false
-		default:
-			_, err := r.ReadMessage(ctx)
-			if err != nil && !errors.Is(err, context.Canceled) {
-				log.Error().Err(err).Msg("Error while reading kafka message")
-			} else {
-				req := events.EventSyncRequest{
-					Source:   "kafka",
-					Metadata: "", // TODO
-				}
-
-				// don't block shutdown if fetcharr stopped reading events
-				select {
-				case eventChan <- req:
-				case <-ctx.Done():
-				}
-			}
-		}
-	}
+	consume(ctx, r, eventChan)
 
 	err := r.Close()
 	wg.Done()
 	return err
+}
+
+// consume sends a sync request for every message read until ctx is done.
+func consume(ctx context.Context, r messageReader, eventChan chan events.EventSyncRequest) {
+	for {
+		_, err := r.ReadMessage(ctx)
+		if ctx.Err() != nil {
+			log.Info().Msg("Kafka received signal")
+			return
+		}
+
+		if err != nil {
+			log.Error().Err(err).Msg("Error while reading kafka message")
+			select {
+			case <-time.After(readErrorBackoff):
+			case <-ctx.Done():
+			}
+			continue
+		}
+
+		req := events.EventSyncRequest{
+			Source:   "kafka",
+			Metadata: "", // TODO
+		}
+
+		// don't block shutdown if fetcharr stopped reading events
+		select {
+		case eventChan <- req:
+		case <-ctx.Done():
+		}
+	}
 }
 
 func (k *KafkaReader) dialer() *kafka.Dialer {
