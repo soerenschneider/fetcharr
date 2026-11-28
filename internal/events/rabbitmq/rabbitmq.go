@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
-	"time"
 
 	"github.com/cenkalti/backoff/v5"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -153,18 +152,13 @@ func (e *RabbitMqEventListener) listen(ctx context.Context, eventChan chan event
 			req := events.EventSyncRequest{
 				Source:   "rabbitmq",
 				Metadata: "", // TODO
-				Response: make(chan error),
 			}
 
-			eventChan <- req
-
+			// don't block shutdown if fetcharr stopped reading events
 			select {
-			case err := <-req.Response:
-				if err != nil {
-					log.Error().Str("component", "rabbitmq").Err(err).Msg("received error response from fetcharr")
-				}
-			case <-time.After(3 * time.Second):
-				log.Warn().Str("component", "rabbitmq").Msgf("timeout waiting for goroutine")
+			case eventChan <- req:
+			case <-ctx.Done():
+				return nil
 			}
 		case <-ctx.Done():
 			log.Debug().Str("component", "rabbitmq").Msg("context done")

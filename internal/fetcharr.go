@@ -74,12 +74,6 @@ func (r *Fetcharr) Start(ctx context.Context, wg *sync.WaitGroup) error {
 				metrics.EventReceivedTimestamp.WithLabelValues(event.Source).SetToCurrentTime()
 
 				if r.wantsSync.CompareAndSwap(false, true) {
-					select {
-					case event.Response <- nil:
-					case <-time.After(1 * time.Second):
-						log.Warn().Str("event_source", event.Source).Msg("hanging goroutine / empty channel")
-					}
-
 					log.Debug().Msg("Setting wantsSync=true")
 					go func() {
 						r.work(ctx)
@@ -87,12 +81,6 @@ func (r *Fetcharr) Start(ctx context.Context, wg *sync.WaitGroup) error {
 				} else {
 					metrics.EventsIgnored.WithLabelValues(event.Source).Inc()
 					log.Info().Str("event_source", event.Source).Msg("Discarded event due to cooldown timer")
-
-					select {
-					case event.Response <- errors.New("cooldown phase"):
-					case <-time.After(5 * time.Second):
-						log.Error().Str("event_source", event.Source).Msg("hanging goroutine / empty channel")
-					}
 				}
 			case <-ctx.Done():
 				log.Info().Msg("Stopping runner...")

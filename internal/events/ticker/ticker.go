@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rs/zerolog/log"
 	"github.com/soerenschneider/fetcharr/internal/events"
 )
 
@@ -31,17 +30,12 @@ func (t *Ticker) Listen(ctx context.Context, eventChan chan events.EventSyncRequ
 		req := events.EventSyncRequest{
 			Source:   "ticker",
 			Metadata: "",
-			Response: make(chan error),
 		}
-		eventChan <- req
 
+		// don't block shutdown if fetcharr stopped reading events
 		select {
-		case err := <-req.Response:
-			if err != nil {
-				log.Error().Str("component", "ticker").Err(err).Msg("received error response from fetcharr")
-			}
-		case <-time.After(3 * time.Second):
-			log.Warn().Str("component", "ticker").Msgf("timeout waiting for goroutine")
+		case eventChan <- req:
+		case <-ctx.Done():
 		}
 	}
 

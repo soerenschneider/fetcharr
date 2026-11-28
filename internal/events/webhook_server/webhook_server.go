@@ -65,7 +65,6 @@ func (s *WebhookServer) handler(w http.ResponseWriter, r *http.Request) {
 	syncRequest := events.EventSyncRequest{
 		Source:   "webhook",
 		Metadata: getIP(r),
-		Response: make(chan error),
 	}
 
 	if s.shutdownOngoing.Load() {
@@ -73,25 +72,14 @@ func (s *WebhookServer) handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A successful send means the request was accepted, there is no reply to wait for.
 	select {
 	case s.eventChan <- syncRequest:
-		// proceed
+		w.WriteHeader(http.StatusOK)
 	case <-time.After(500 * time.Millisecond):
 		http.Error(w, "Server busy, try again later", http.StatusServiceUnavailable)
-		return
-	}
-
-	select {
-	case err := <-syncRequest.Response:
-		if err != nil {
-			http.Error(w, "Too many requests", http.StatusTooManyRequests)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		return
-	case <-time.After(5 * time.Second):
-		http.Error(w, "Timeout waiting for event processing", http.StatusGatewayTimeout)
-		return
+	case <-r.Context().Done():
+		// client went away
 	}
 }
 

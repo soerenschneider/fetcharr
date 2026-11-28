@@ -94,18 +94,12 @@ func (k *KafkaReader) Listen(ctx context.Context, eventChan chan events.EventSyn
 				req := events.EventSyncRequest{
 					Source:   "kafka",
 					Metadata: "", // TODO
-					Response: make(chan error),
 				}
 
-				eventChan <- req
-
+				// don't block shutdown if fetcharr stopped reading events
 				select {
-				case err := <-req.Response:
-					if err != nil {
-						log.Error().Str("component", "kafka").Err(err).Msg("received error response from fetcharr")
-					}
-				case <-time.After(3 * time.Second):
-					log.Warn().Str("component", "kafka").Msgf("timeout waiting for goroutine")
+				case eventChan <- req:
+				case <-ctx.Done():
 				}
 			}
 		}
