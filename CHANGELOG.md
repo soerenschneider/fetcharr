@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.4.0](https://github.com/soerenschneider/fetcharr/compare/v1.3.0...v1.4.0) (2026-11-28)
+
+
+### Features
+
+* add gotify and jellyfin hooks ([f14127d](https://github.com/soerenschneider/fetcharr/commit/f14127d7a54137cd84d87ea4468d87bbebc681ef))
+* make cooldown timer configurable ([a214bce](https://github.com/soerenschneider/fetcharr/commit/a214bce6e345482947f4c809b915b51dcc8c66f2))
+
+
+### Bug Fixes
+
+* accept webhook hooks without encoded_data_file ([b3d0581](https://github.com/soerenschneider/fetcharr/commit/b3d0581fa3a38178c6b21eadbeb4cdf8050e79cd))
+* allow configs without ticker ([559ae75](https://github.com/soerenschneider/fetcharr/commit/559ae757627dea5ee801bfbbd9e42ce463e0b4c5))
+* allow kafka partition without consumer group ([8cea32a](https://github.com/soerenschneider/fetcharr/commit/8cea32ac4c330a7cac1ca3024bbb2b19290ce02b))
+* avoid panic when a cmd hook without args fails ([3a4730b](https://github.com/soerenschneider/fetcharr/commit/3a4730b350ec70eb855be2ef00617b8ce468fd83))
+* count rabbitmq errors by code ([783ebaa](https://github.com/soerenschneider/fetcharr/commit/783ebaa63402ff7c7dce91cb4cc57c63b42d5369))
+* **deps:** bump all deps ([e9c3417](https://github.com/soerenschneider/fetcharr/commit/e9c341779f11df96ee285745e89b9bea54af7671))
+* don't quote rsync exclude and rsh args ([558ea3f](https://github.com/soerenschneider/fetcharr/commit/558ea3fb8acac3e960733147dacb6b4eae9fc299))
+* don't trigger kafka sync on read errors or shutdown ([5cf2050](https://github.com/soerenschneider/fetcharr/commit/5cf2050e02b48be865fa4e5d82c79d67094ad18c))
+* execute custom gotify template file ([885096c](https://github.com/soerenschneider/fetcharr/commit/885096c1a506b025e25d6e977d415e2fbf79ba58))
+* install ssh client in container image ([55d8950](https://github.com/soerenschneider/fetcharr/commit/55d8950a39362eb532231fd94a863d68422fc221))
+* keep case of synced file names and skip directories ([67593ce](https://github.com/soerenschneider/fetcharr/commit/67593ce60a451d0a9a8ab147584db4196744c590))
+* keep retrying rabbitmq connection ([ce916ed](https://github.com/soerenschneider/fetcharr/commit/ce916ed5f5403fb977ee2b06dee33cad27cd7115))
+* make kafka tls optional ([cdd51e3](https://github.com/soerenschneider/fetcharr/commit/cdd51e3567d8b157c2ee511361fcfb98d80d577f))
+* queue sync instead of dropping events during cooldown ([2b4ef27](https://github.com/soerenschneider/fetcharr/commit/2b4ef277540294d19091b68f540788a68557f376))
+* read hook tokens from token_file correctly ([85e8caa](https://github.com/soerenschneider/fetcharr/commit/85e8caa1a9b73e148c67bf3568a94006004248cd))
+* reconnect when rabbitmq delivery channel closes ([085555c](https://github.com/soerenschneider/fetcharr/commit/085555c4426fad04abb198f04be156941d5a3a9b))
+* remove duplicated call to start app ([dcd7f50](https://github.com/soerenschneider/fetcharr/commit/dcd7f5017b815c0478dbe5c07e06fb9a34a80ba6))
+* report rsync exit status and tolerate vanished files ([f62aa4e](https://github.com/soerenschneider/fetcharr/commit/f62aa4e3e96e216672f40a850d904a46f97a3ab7))
+* require stage for all hook types ([5a4a9cd](https://github.com/soerenschneider/fetcharr/commit/5a4a9cdfe1a2846836ed08f3933d406633ae5765))
+* send gotify token as header ([6fbaeed](https://github.com/soerenschneider/fetcharr/commit/6fbaeed81a0acefb7cb8390fac29f62a4eaad484))
+* support rabbitmq client certificate auth ([5ffb94e](https://github.com/soerenschneider/fetcharr/commit/5ffb94e891e9b9d1ff4e99cc01b0f5d7632c7a22))
+* validate required options of enabled event sources ([c7c91bd](https://github.com/soerenschneider/fetcharr/commit/c7c91bdc1215257d3f92d3e3a3f715a1625109f3))
+
 ## [1.3.0](https://github.com/soerenschneider/fetcharr/compare/v1.2.0...v1.3.0) (2025-07-07)
 
 
