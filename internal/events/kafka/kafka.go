@@ -21,8 +21,9 @@ type KafkaReader struct {
 	groupId   string
 	partition int
 
-	tlsKey  string
-	tlsCert string
+	tlsKey     string
+	tlsCert    string
+	disableTls bool
 }
 
 type KafkaReaderOpts func(*KafkaReader) error
@@ -63,22 +64,13 @@ func (k *KafkaReader) Listen(ctx context.Context, eventChan chan events.EventSyn
 
 	wg.Add(1)
 
-	dialer := &kafka.Dialer{
-		Timeout:   defaultTimeout,
-		DualStack: true,
-		TLS: &tls.Config{
-			GetClientCertificate: k.loadTlsClientCerts,
-			MinVersion:           tls.VersionTLS12,
-		},
-	}
-
 	r := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:   k.brokers,
 		Topic:     k.topic,
 		Partition: k.partition,
 		GroupID:   k.groupId,
 		MaxBytes:  10e6,
-		Dialer:    dialer,
+		Dialer:    k.dialer(),
 	})
 
 	continueConsuming := true
@@ -109,6 +101,28 @@ func (k *KafkaReader) Listen(ctx context.Context, eventChan chan events.EventSyn
 	err := r.Close()
 	wg.Done()
 	return err
+}
+
+func (k *KafkaReader) dialer() *kafka.Dialer {
+	dialer := &kafka.Dialer{
+		Timeout:   defaultTimeout,
+		DualStack: true,
+	}
+
+	if k.disableTls {
+		return dialer
+	}
+
+	dialer.TLS = &tls.Config{
+		MinVersion: tls.VersionTLS12,
+	}
+
+	// only offer a client certificate if one is configured, returning an error here would abort the handshake
+	if len(k.tlsCert) > 0 && len(k.tlsKey) > 0 {
+		dialer.TLS.GetClientCertificate = k.loadTlsClientCerts
+	}
+
+	return dialer
 }
 
 func (k *KafkaReader) loadTlsClientCerts(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {

@@ -45,6 +45,7 @@ type Config struct {
 		Partition   int    `yaml:"partition" validate:"gte=0,excluded_with=GroupId"`
 		TlsCertFile string `yaml:"tls_cert_file" validate:"omitempty,file"`
 		TlsKeyFile  string `yaml:"tls_key_file" validate:"omitempty,file"`
+		DisableTls  bool   `yaml:"disable_tls" validate:"excluded_with=TlsCertFile TlsKeyFile"`
 	} `yaml:"kafka"`
 
 	RabbitMq struct {

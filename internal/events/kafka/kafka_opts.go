@@ -26,3 +26,10 @@ func WithTlsKey(tlsKeyFile string) KafkaReaderOpts {
 		return nil
 	}
 }
+
+func WithoutTls() KafkaReaderOpts {
+	return func(k *KafkaReader) error {
+		k.disableTls = true
+		return nil
+	}
+}

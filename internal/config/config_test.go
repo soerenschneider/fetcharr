@@ -97,6 +97,18 @@ func TestValidateEventSources(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name: "kafka with disabled tls and client cert",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"kafka"}
+				conf.Kafka.Brokers = []string{"broker:9092"}
+				conf.Kafka.Topic = "downloads"
+				conf.Kafka.GroupId = "fetcharr"
+				conf.Kafka.DisableTls = true
+				conf.Kafka.TlsCertFile = "/etc/hosts"
+			},
+			wantErr: true,
+		},
+		{
 			name: "rabbitmq without password",
 			mutate: func(conf *Config) {
 				conf.EventSourceImpl = []string{"rabbitmq"}

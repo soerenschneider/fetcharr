@@ -36,6 +36,7 @@
 | `Partition`        | The Kafka partition to read from without a consumer group (default is 0).   | `"partition"`           | Integer              | Yes      |
 | `TlsCertFile`      | The TLS certificate file path for Kafka (optional).                          | `"tls_cert_file"`       | String (File Path)   | Yes      |
 | `TlsKeyFile`       | The TLS key file path for Kafka (optional).                                  | `"tls_key_file"`        | String (File Path)   | Yes      |
+| `DisableTls`       | Connect to the brokers without TLS (default is false).                       | `"disable_tls"`         | Bool                 | Yes      |
 
 ### RabbitMq Object
 | Field Name     | Description                                                                   | YAML Key          | Data Type          | Optional |

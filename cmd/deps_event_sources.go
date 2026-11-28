@@ -55,6 +55,10 @@ func buildKafka(conf *config.Config) (*kafka.KafkaReader, error) {
 		opts = append(opts, kafka.WithTlsKey(conf.Kafka.TlsKeyFile))
 	}
 
+	if conf.Kafka.DisableTls {
+		opts = append(opts, kafka.WithoutTls())
+	}
+
 	return kafka.NewReader(conf.Kafka.Brokers, conf.Kafka.Topic, conf.Kafka.GroupId, opts...)
 }
 
