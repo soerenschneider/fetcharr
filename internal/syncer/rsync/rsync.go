@@ -95,20 +95,23 @@ func (r *Rsync) Sync(ctx context.Context) (*syncer.Stats, error) {
 func parseRsyncOutput(output string) syncer.Stats {
 	var stats syncer.Stats
 
-	lines := strings.Split(strings.ToLower(output), "\n")
+	lines := strings.Split(output, "\n")
 	var files []string
 	for _, line := range lines {
 		if strings.HasPrefix(line, rsyncOutFormatPrefix) {
 			file := line[len(rsyncOutFormatPrefix):]
-			file = filepath.Base(file)
-			files = append(files, file)
+			// rsync reports directories with a trailing slash, only keep files
+			if strings.HasSuffix(file, "/") {
+				continue
+			}
+			files = append(files, filepath.Base(file))
 		} else {
 			parts := strings.SplitN(line, ": ", 2)
 			if len(parts) != 2 {
 				continue
 			}
 
-			key := strings.TrimSpace(parts[0])
+			key := strings.ToLower(strings.TrimSpace(parts[0]))
 			valueStr := strings.TrimSpace(parts[1])
 
 			switch key {

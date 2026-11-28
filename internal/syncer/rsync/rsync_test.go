@@ -161,3 +161,23 @@ total size is 410032  speedup is 1.00`},
 		})
 	}
 }
+
+func Test_parseRsyncOutputFiles(t *testing.T) {
+	output := `downloaded=Movies/
+downloaded=Movies/My.Movie.2024.mkv
+downloaded=Movies/Subs/
+downloaded=Movies/Subs/English.srt
+
+Number of files: 4 (reg: 2, dir: 2)
+Number of regular files transferred: 2`
+
+	got := parseRsyncOutput(output)
+
+	want := []string{"My.Movie.2024.mkv", "English.srt"}
+	if !reflect.DeepEqual(got.Files, want) {
+		t.Errorf("Files = %q, want %q", got.Files, want)
+	}
+	if got.NumFiles != 4 || got.NumTransferredFiles != 2 {
+		t.Errorf("NumFiles = %d, NumTransferredFiles = %d, want 4 and 2", got.NumFiles, got.NumTransferredFiles)
+	}
+}
