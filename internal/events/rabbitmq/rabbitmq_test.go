@@ -2,11 +2,14 @@ package rabbitmq
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/soerenschneider/fetcharr/internal/events"
+	"github.com/soerenschneider/fetcharr/internal/metrics"
 )
 
 func TestConsume(t *testing.T) {
@@ -65,5 +68,16 @@ func TestConsume(t *testing.T) {
 				t.Errorf("events = %d, want %d", len(eventChan), tt.wantEvents)
 			}
 		})
+	}
+}
+
+func TestRecordError(t *testing.T) {
+	counter := metrics.RabbitMqErrors.WithLabelValues("320")
+	before := testutil.ToFloat64(counter)
+
+	recordError(fmt.Errorf("listening failed: %w", &amqp.Error{Code: 320, Reason: "connection forced"}))
+
+	if got := testutil.ToFloat64(counter) - before; got != 1 {
+		t.Errorf("counter increased by %v, want 1", got)
 	}
 }

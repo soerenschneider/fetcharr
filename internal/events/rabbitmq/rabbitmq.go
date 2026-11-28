@@ -77,10 +77,7 @@ func (e *RabbitMqEventListener) Listen(ctx context.Context, eventChan chan event
 			err := e.listen(ctx, eventChan)
 			if err != nil {
 				log.Error().Str("component", "rabbitmq").Err(err).Msg("error while listening on rabbitmq events")
-				amqpErr := &amqp.Error{}
-				if errors.As(err, amqpErr) {
-					metrics.RabbitMqErrors.WithLabelValues(strconv.Itoa(amqpErr.Code)).Inc()
-				}
+				recordError(err)
 			}
 			return nil, err
 		}
@@ -97,6 +94,14 @@ func (e *RabbitMqEventListener) Listen(ctx context.Context, eventChan chan event
 
 	log.Debug().Str("component", "rabbitmq").Msg("Packing up")
 	return nil
+}
+
+// recordError counts amqp errors by their code. amqp returns them as pointers, so the target must be a **amqp.Error.
+func recordError(err error) {
+	var amqpErr *amqp.Error
+	if errors.As(err, &amqpErr) {
+		metrics.RabbitMqErrors.WithLabelValues(strconv.Itoa(amqpErr.Code)).Inc()
+	}
 }
 
 // nolint: cyclop
