@@ -30,7 +30,8 @@ func Exclude(exclude string) func(r *Rsync) error {
 			return errors.New("empty exclude pattern supplied")
 		}
 
-		s := fmt.Sprintf(`--exclude="%s"`, exclude)
+		// no quoting, the args are passed to rsync directly without a shell
+		s := fmt.Sprintf(`--exclude=%s`, exclude)
 		r.args = append(r.args, s)
 		return nil
 	}
@@ -42,7 +43,7 @@ func RemoteShell(shell string) func(r *Rsync) error {
 			return errors.New("empty remote shell supplied")
 		}
 
-		s := fmt.Sprintf(`--rsh="%s"`, shell)
+		s := fmt.Sprintf(`--rsh=%s`, shell)
 		r.args = append(r.args, s)
 		return nil
 	}
