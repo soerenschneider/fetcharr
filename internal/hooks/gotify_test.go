@@ -1,7 +1,9 @@
 package hooks
 
 import (
+	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"text/template"
 
@@ -168,5 +170,33 @@ func TestNewGotifyClientTokenFile(t *testing.T) {
 
 	if client.token != "secret" {
 		t.Errorf("token = %q, want %q", client.token, "secret")
+	}
+}
+
+func TestGotifyClientRunSendsTokenAsHeader(t *testing.T) {
+	var gotPath, gotQuery, gotKey string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotQuery, gotKey = r.URL.Path, r.URL.RawQuery, r.Header.Get("X-Gotify-Key")
+	}))
+	defer server.Close()
+
+	conf := &config.GotifyConfig{Name: "gotify", Url: server.URL + "/", Stage: config.POST_FAILURE, Token: "secret"}
+	client, err := NewGotifyClient(server.Client(), conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := client.Run(context.Background(), &HookData{Stage: config.POST_FAILURE}); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	if gotPath != "/message" {
+		t.Errorf("path = %q, want %q", gotPath, "/message")
+	}
+	if gotQuery != "" {
+		t.Errorf("query = %q, want no query", gotQuery)
+	}
+	if gotKey != "secret" {
+		t.Errorf("X-Gotify-Key = %q, want %q", gotKey, "secret")
 	}
 }

@@ -91,12 +91,14 @@ func (w *GotifyClient) Run(ctx context.Context, data *HookData) error {
 		return err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/message?token=%s", w.conf.Url, w.token), bytes.NewBuffer(marshalled))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(w.conf.Url, "/")+"/message", bytes.NewBuffer(marshalled))
 	if err != nil {
 		return err
 	}
 
 	req.Header.Set("Content-Type", "application/json")
+	// pass the token as header, a query parameter would end up in request logs
+	req.Header.Set("X-Gotify-Key", w.token)
 
 	resp, err := w.client.Do(req)
 	if err != nil {
