@@ -42,3 +42,45 @@ func TestHookConfigContainerWebhook(t *testing.T) {
 		})
 	}
 }
+
+func TestHookConfigContainerStage(t *testing.T) {
+	tests := []struct {
+		name    string
+		yaml    string
+		wantErr bool
+	}{
+		{
+			name:    "webhook without stage",
+			yaml:    "{type: webhook, name: hook, endpoint: 'http://host'}",
+			wantErr: true,
+		},
+		{
+			name:    "gotify without stage",
+			yaml:    "{type: gotify, name: hook, url: 'http://host', token: secret}",
+			wantErr: true,
+		},
+		{
+			name:    "jellyfin with stage",
+			yaml:    "{type: jellyfin, name: hook, url: 'http://host', token: secret, stage: POST_SUCCESS_TRANSFER}",
+			wantErr: false,
+		},
+		{
+			name:    "jellyfin without stage",
+			yaml:    "{type: jellyfin, name: hook, url: 'http://host', token: secret}",
+			wantErr: true,
+		},
+		{
+			name:    "jellyfin with invalid stage",
+			yaml:    "{type: jellyfin, name: hook, url: 'http://host', token: secret, stage: post_success}",
+			wantErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var c HookConfigContainer
+			if err := yaml.Unmarshal([]byte(tt.yaml), &c); (err != nil) != tt.wantErr {
+				t.Errorf("Unmarshal() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}

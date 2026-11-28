@@ -22,7 +22,7 @@ type HookConfig interface {
 
 type JellyfinConfig struct {
 	Name      string `yaml:"name" validate:"required"`
-	Stage     Stage  `yaml:"stage"`
+	Stage     Stage  `yaml:"stage" validate:"required,oneof=PRE POST_SUCCESS POST_SUCCESS_TRANSFER POST_FAILURE"`
 	Url       string `yaml:"url" validate:"required,url"`
 	Token     string `yaml:"token" validate:"required_without=TokenFile"`
 	TokenFile string `yaml:"token_file" validate:"required_without=Token,omitempty,file"`
@@ -62,7 +62,7 @@ func (w *GotifyConfig) ExitOnErr() bool {
 
 type GotifyConfig struct {
 	Name         string `yaml:"name" validate:"required"`
-	Stage        Stage  `yaml:"stage"`
+	Stage        Stage  `yaml:"stage" validate:"required,oneof=PRE POST_SUCCESS POST_SUCCESS_TRANSFER POST_FAILURE"`
 	Url          string `yaml:"url" validate:"required,url"`
 	Token        string `yaml:"token" validate:"required_without=TokenFile"`
 	TokenFile    string `yaml:"token_file" validate:"required_without=Token,omitempty,file"`
@@ -71,7 +71,7 @@ type GotifyConfig struct {
 
 type WebhookConfig struct {
 	Name            string         `yaml:"name" validate:"required"`
-	Stage           Stage          `yaml:"stage"`
+	Stage           Stage          `yaml:"stage" validate:"required,oneof=PRE POST_SUCCESS POST_SUCCESS_TRANSFER POST_FAILURE"`
 	Endpoint        string         `yaml:"endpoint" validate:"url"`
 	Verb            string         `yaml:"verb" validate:"omitempty,oneof=GET get POST post PATCH patch HEAD head"`
 	Data            map[string]any `yaml:"data,omitempty" validate:"excluded_with=EncodedDataFile"`
