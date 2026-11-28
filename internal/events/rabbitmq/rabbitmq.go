@@ -86,20 +86,16 @@ func (e *RabbitMqEventListener) Listen(ctx context.Context, eventChan chan event
 		}
 	}
 
-	cont := true
-	for cont {
-		select {
-		case <-ctx.Done():
-			log.Debug().Str("component", "rabbitmq").Msg("Packing up")
-			cont = false
-		default:
-			_, err := backoff.Retry[any](ctx, operation, backoff.WithBackOff(backoff.NewExponentialBackOff()))
-			if err != nil {
-				return fmt.Errorf("too many errors trying to listen on rabbitmq: %w", err)
-			}
-		}
+	// Retry forever. The default limit of 15 minutes is measured from the first attempt, so it would stop the listener
+	// on the first disconnect after 15 minutes of uptime.
+	_, err := backoff.Retry[any](ctx, operation,
+		backoff.WithBackOff(backoff.NewExponentialBackOff()),
+		backoff.WithMaxElapsedTime(0))
+	if err != nil && ctx.Err() == nil {
+		return fmt.Errorf("could not listen on rabbitmq: %w", err)
 	}
 
+	log.Debug().Str("component", "rabbitmq").Msg("Packing up")
 	return nil
 }
 
