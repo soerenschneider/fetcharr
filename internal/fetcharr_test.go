@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/soerenschneider/fetcharr/internal/events"
+	"github.com/soerenschneider/fetcharr/internal/metrics"
 	"github.com/soerenschneider/fetcharr/internal/syncer"
 )
 
@@ -101,8 +103,20 @@ func TestEventsDuringSyncQueueOneMoreSync(t *testing.T) {
 	expectSyncStart(t, s, time.Second)
 
 	// several events while syncing are coalesced into a single follow-up sync
+	coalesced := metrics.EventsIgnored.WithLabelValues("test")
+	before := testutil.ToFloat64(coalesced)
 	for i := 0; i < 3; i++ {
 		sendEvent(t, eventChan)
+	}
+
+	// A completed send only means the event loop received the event. Wait until the last two have been handled, an
+	// event handled after the follow-up sync started would rightly queue yet another sync.
+	deadline := time.Now().Add(time.Second)
+	for testutil.ToFloat64(coalesced)-before < 2 {
+		if time.Now().After(deadline) {
+			t.Fatal("events were not coalesced")
+		}
+		time.Sleep(time.Millisecond)
 	}
 	s.release <- struct{}{}
 
