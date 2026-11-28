@@ -137,17 +137,29 @@ func (e *RabbitMqEventListener) listen(ctx context.Context, eventChan chan event
 	}
 
 	log.Info().Str("component", "rabbitmq").Msg("Listening for messages...")
+	return consume(ctx, msgs, conNotify, chNotify, eventChan)
+}
+
+// consume sends a sync request for every delivery. It returns an error if the connection, the channel or the delivery
+// channel closes, so the caller reconnects.
+func consume(ctx context.Context, msgs <-chan amqp.Delivery, conNotify, chNotify <-chan *amqp.Error, eventChan chan events.EventSyncRequest) error {
 	for {
 		select {
-		case err := <-conNotify:
+		case err, ok := <-conNotify:
 			log.Warn().Err(err).Str("component", "rabbitmq").Msg("connection closed")
 			metrics.RabbitMqDisconnects.WithLabelValues("connection").Inc()
-			return err
-		case err := <-chNotify:
+			return closeErr("connection", err, ok)
+		case err, ok := <-chNotify:
 			log.Warn().Err(err).Str("component", "rabbitmq").Msg("channel closed")
 			metrics.RabbitMqDisconnects.WithLabelValues("channel").Inc()
-			return err
-		case <-msgs:
+			return closeErr("channel", err, ok)
+		case _, ok := <-msgs:
+			// a closed delivery channel would otherwise yield zero values in a tight loop
+			if !ok {
+				metrics.RabbitMqDisconnects.WithLabelValues("deliveries").Inc()
+				return errors.New("delivery channel closed")
+			}
+
 			log.Debug().Str("component", "rabbitmq").Msg("received message")
 			req := events.EventSyncRequest{
 				Source:   "rabbitmq",
@@ -165,4 +177,12 @@ func (e *RabbitMqEventListener) listen(ctx context.Context, eventChan chan event
 			return nil
 		}
 	}
+}
+
+// closeErr avoids returning a typed nil, amqp closes the notify channels without an error on a graceful shutdown.
+func closeErr(what string, err *amqp.Error, ok bool) error {
+	if !ok || err == nil {
+		return fmt.Errorf("%s closed", what)
+	}
+	return err
 }
