@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"strings"
 	"text/template"
 
@@ -45,7 +46,7 @@ func BuildGotifyTemplate(conf *config.GotifyConfig) (*template.Template, error) 
 	stageNiceName := strings.ReplaceAll(strings.ToLower(string(conf.Stage)), "_", "-")
 	templateName := fmt.Sprintf("fetcharr-%s", stageNiceName)
 	if conf.TemplateFile != "" {
-		return template.New(templateName).ParseFiles(conf.TemplateFile)
+		return template.New(filepath.Base(conf.TemplateFile)).ParseFiles(conf.TemplateFile)
 	}
 
 	templateFile := fmt.Sprintf("templates/gotify-%s.tmpl", stageNiceName)

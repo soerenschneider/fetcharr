@@ -1,6 +1,9 @@
 package hooks
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/soerenschneider/fetcharr/internal/config"
@@ -51,5 +54,26 @@ func TestBuildGotifyTemplate(t *testing.T) {
 				return
 			}
 		})
+	}
+}
+
+func TestBuildGotifyTemplateFromFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "custom.tmpl")
+	if err := os.WriteFile(file, []byte("stage: {{ .Stage }}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	templ, err := BuildGotifyTemplate(&config.GotifyConfig{Stage: config.POST_FAILURE, TemplateFile: file})
+	if err != nil {
+		t.Fatalf("BuildGotifyTemplate() error = %v", err)
+	}
+
+	var buf bytes.Buffer
+	if err := templ.Execute(&buf, &HookData{Stage: config.POST_FAILURE}); err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+
+	if got, want := buf.String(), "stage: POST_FAILURE"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
