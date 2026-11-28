@@ -1,7 +1,9 @@
 package rsync
 
 import (
+	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/soerenschneider/fetcharr/internal/syncer"
@@ -179,5 +181,36 @@ Number of regular files transferred: 2`
 	}
 	if got.NumFiles != 4 || got.NumTransferredFiles != 2 {
 		t.Errorf("NumFiles = %d, NumTransferredFiles = %d, want 4 and 2", got.NumFiles, got.NumTransferredFiles)
+	}
+}
+
+func TestSyncExitCodes(t *testing.T) {
+	tests := []struct {
+		name    string
+		script  string
+		wantErr string
+	}{
+		{name: "success", script: "echo 'Number of files: 1'"},
+		{name: "vanished source files", script: "echo 'Number of files: 1'; exit 24"},
+		{name: "partial transfer", script: "echo 'some files could not be transferred' >&2; exit 23", wantErr: "exit status 23: some files could not be transferred"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := &Rsync{cmd: "sh", args: []string{"-c", tt.script}}
+
+			stats, err := r.Sync(context.Background())
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Errorf("Sync() error = %v, want it to contain %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Sync() error = %v", err)
+			}
+			if stats.NumFiles != 1 {
+				t.Errorf("NumFiles = %d, want 1", stats.NumFiles)
+			}
+		})
 	}
 }

@@ -19,6 +19,10 @@ import (
 
 const rsyncOutFormatPrefix = "downloaded="
 
+// exitCodeVanished is returned by rsync if source files vanished during the transfer, e.g. because they were moved on
+// the seedbox. All other files have been transferred successfully.
+const exitCodeVanished = 24
+
 type Rsync struct {
 	cmd  string
 	args []string
@@ -84,7 +88,11 @@ func (r *Rsync) Sync(ctx context.Context) (*syncer.Stats, error) {
 
 	err := cmd.Run()
 	if err != nil {
-		return nil, fmt.Errorf("running rsync failed: %s", stderr.String())
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) || exitErr.ExitCode() != exitCodeVanished {
+			return nil, fmt.Errorf("running rsync failed: %w: %s", err, strings.TrimSpace(stderr.String()))
+		}
+		log.Warn().Msg("Some source files vanished during the sync")
 	}
 
 	parsed := parseRsyncOutput(stdout.String())
