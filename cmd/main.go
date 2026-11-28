@@ -104,13 +104,6 @@ func run(deps *Deps) {
 		}(eventSource)
 	}
 
-	go func() {
-		err := deps.app.Start(ctx, deps.wg)
-		if err != nil {
-			log.Fatal().Err(err).Msg("could not start runner")
-		}
-	}()
-
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 
