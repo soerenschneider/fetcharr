@@ -73,7 +73,7 @@ type Config struct {
 	} `yaml:"webhook_server"`
 
 	Ticker struct {
-		IntervalSeconds int `yaml:"interval_s" validate:"required_if=EventSourceImpl ticker,gt=300"`
+		IntervalSeconds int `yaml:"interval_s" validate:"required_if=EventSourceImpl ticker,omitempty,gt=300"`
 	} `yaml:"ticker"`
 
 	MetricsAddr string `yaml:"metrics_addr" validate:"omitempty,tcp_addr"`
