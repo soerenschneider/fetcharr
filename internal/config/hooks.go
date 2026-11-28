@@ -123,6 +123,7 @@ type HookConfigContainer struct {
 	HookConfig HookConfig
 }
 
+//nolint:cyclop
 func (c *HookConfigContainer) UnmarshalYAML(node *yaml.Node) error {
 	type inner struct {
 		Type string `yaml:"type"`

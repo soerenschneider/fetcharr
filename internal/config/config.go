@@ -81,11 +81,15 @@ type Config struct {
 }
 
 func Validate(s any) error {
+	var err error
 	once.Do(func() {
 		validate = validator.New(validator.WithRequiredStructEnabled())
-		validate.RegisterValidation("duration", durationValidator)
+		err = validate.RegisterValidation("duration", durationValidator)
 		validate.RegisterStructValidation(eventSourcesValidator, Config{})
 	})
+	if err != nil {
+		return err
+	}
 	return validate.Struct(s)
 }
 
