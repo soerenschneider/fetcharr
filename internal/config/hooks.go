@@ -74,8 +74,8 @@ type WebhookConfig struct {
 	Stage           Stage          `yaml:"stage"`
 	Endpoint        string         `yaml:"endpoint" validate:"url"`
 	Verb            string         `yaml:"verb" validate:"omitempty,oneof=GET get POST post PATCH patch HEAD head"`
-	Data            map[string]any `yaml:"data,omitempty" validate:"excluded_with=EncodedData"`
-	EncodedDataFile string         `yaml:"encoded_data_file,omitempty" validate:"excluded_with=Data,filepath"`
+	Data            map[string]any `yaml:"data,omitempty" validate:"excluded_with=EncodedDataFile"`
+	EncodedDataFile string         `yaml:"encoded_data_file,omitempty" validate:"omitempty,excluded_with=Data,filepath"`
 	ExitOnError     bool           `yaml:"exit_on_error,omitempty"`
 }
 
