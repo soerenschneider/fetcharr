@@ -2,6 +2,8 @@ module github.com/soerenschneider/fetcharr
 
 go 1.23.0
 
+toolchain go1.27.4
+
 require (
 	github.com/cenkalti/backoff/v5 v5.0.2
 	github.com/go-playground/validator/v10 v10.27.0
