@@ -37,9 +37,9 @@ type Config struct {
 	EventSourceImpl []string `yaml:"events_impl" validate:"omitempty,dive,oneof=kafka rabbitmq webhook_server ticker"`
 	Kafka           struct {
 		// Mandatory options
-		Brokers []string `yaml:"brokers" validate:"dive,required_if=EventSourceImpl kafka"`
-		Topic   string   `yaml:"topic" validate:"required_if=EventSourceImpl kafka"`
-		GroupId string   `yaml:"group_id" validate:"required_if=EventSourceImpl kafka"`
+		Brokers []string `yaml:"brokers" validate:"dive,required"`
+		Topic   string   `yaml:"topic"`
+		GroupId string   `yaml:"group_id"`
 
 		// Advanced options
 		Partition   int    `yaml:"partition" validate:"gte=0"`
@@ -49,13 +49,13 @@ type Config struct {
 
 	RabbitMq struct {
 		// Mandatory options
-		Broker       string `yaml:"broker" validate:"required_if=EventSourceImpl rabbitmq"`
+		Broker       string `yaml:"broker"`
 		Port         int    `yaml:"port" validate:"omitempty,gte=80,lt=65535"`
-		QueueName    string `yaml:"queue" validate:"required_if=EventSourceImpl rabbitmq"`
+		QueueName    string `yaml:"queue"`
 		ConsumerName string `yaml:"consumer"`
-		Vhost        string `yaml:"vhost" validate:"required_if=EventSourceImpl rabbitmq"`
-		Username     string `yaml:"username" validate:"required_if=EventSourceImpl rabbitmq"`
-		Password     string `yaml:"password" validate:"required_if=EventSourceImpl rabbitmq"`
+		Vhost        string `yaml:"vhost"`
+		Username     string `yaml:"username"`
+		Password     string `yaml:"password"`
 
 		// Advanced options
 		TlsCertFile string `yaml:"tls_cert_file" validate:"omitempty,file"`
@@ -64,7 +64,7 @@ type Config struct {
 
 	Webhook struct {
 		// Mandatory options
-		Address string `yaml:"address" validate:"required_if=EventSourceImpl webhook_server"`
+		Address string `yaml:"address"`
 
 		// Advanced options
 		Path        string `yaml:"path" validate:"omitempty,startswith=/"`
@@ -73,7 +73,7 @@ type Config struct {
 	} `yaml:"webhook_server"`
 
 	Ticker struct {
-		IntervalSeconds int `yaml:"interval_s" validate:"required_if=EventSourceImpl ticker,omitempty,gt=300"`
+		IntervalSeconds int `yaml:"interval_s" validate:"omitempty,gt=300"`
 	} `yaml:"ticker"`
 
 	MetricsAddr string `yaml:"metrics_addr" validate:"omitempty,tcp_addr"`
@@ -83,8 +83,39 @@ func Validate(s any) error {
 	once.Do(func() {
 		validate = validator.New(validator.WithRequiredStructEnabled())
 		validate.RegisterValidation("duration", durationValidator)
+		validate.RegisterStructValidation(eventSourcesValidator, Config{})
 	})
 	return validate.Struct(s)
+}
+
+// eventSourcesValidator checks that each enabled event source has its mandatory options set.
+func eventSourcesValidator(sl validator.StructLevel) {
+	conf := sl.Current().Interface().(Config)
+
+	require := func(impl string, field string, value any, empty bool) {
+		if empty {
+			sl.ReportError(value, field, field, "required_if", "EventSourceImpl "+impl)
+		}
+	}
+
+	for _, impl := range conf.EventSourceImpl {
+		switch impl {
+		case "kafka":
+			require(impl, "Kafka.Brokers", conf.Kafka.Brokers, len(conf.Kafka.Brokers) == 0)
+			require(impl, "Kafka.Topic", conf.Kafka.Topic, conf.Kafka.Topic == "")
+			require(impl, "Kafka.GroupId", conf.Kafka.GroupId, conf.Kafka.GroupId == "")
+		case "rabbitmq":
+			require(impl, "RabbitMq.Broker", conf.RabbitMq.Broker, conf.RabbitMq.Broker == "")
+			require(impl, "RabbitMq.QueueName", conf.RabbitMq.QueueName, conf.RabbitMq.QueueName == "")
+			require(impl, "RabbitMq.Vhost", conf.RabbitMq.Vhost, conf.RabbitMq.Vhost == "")
+			require(impl, "RabbitMq.Username", conf.RabbitMq.Username, conf.RabbitMq.Username == "")
+			require(impl, "RabbitMq.Password", conf.RabbitMq.Password, conf.RabbitMq.Password == "")
+		case "webhook_server":
+			require(impl, "Webhook.Address", conf.Webhook.Address, conf.Webhook.Address == "")
+		case "ticker":
+			require(impl, "Ticker.IntervalSeconds", conf.Ticker.IntervalSeconds, conf.Ticker.IntervalSeconds == 0)
+		}
+	}
 }
 
 func durationValidator(fl validator.FieldLevel) bool {

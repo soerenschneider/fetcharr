@@ -34,3 +34,66 @@ func TestValidateTicker(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateEventSources(t *testing.T) {
+	tests := []struct {
+		name    string
+		mutate  func(conf *Config)
+		wantErr bool
+	}{
+		{
+			name:    "webhook_server with address",
+			mutate:  func(conf *Config) {},
+			wantErr: false,
+		},
+		{
+			name:    "webhook_server without address",
+			mutate:  func(conf *Config) { conf.Webhook.Address = "" },
+			wantErr: true,
+		},
+		{
+			name:    "ticker without interval",
+			mutate:  func(conf *Config) { conf.EventSourceImpl = []string{"ticker"} },
+			wantErr: true,
+		},
+		{
+			name: "kafka without topic",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"kafka"}
+				conf.Kafka.Brokers = []string{"broker:9092"}
+				conf.Kafka.GroupId = "fetcharr"
+			},
+			wantErr: true,
+		},
+		{
+			name: "kafka fully configured",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"kafka"}
+				conf.Kafka.Brokers = []string{"broker:9092"}
+				conf.Kafka.Topic = "downloads"
+				conf.Kafka.GroupId = "fetcharr"
+			},
+			wantErr: false,
+		},
+		{
+			name: "rabbitmq without password",
+			mutate: func(conf *Config) {
+				conf.EventSourceImpl = []string{"rabbitmq"}
+				conf.RabbitMq.Broker = "broker"
+				conf.RabbitMq.QueueName = "downloads"
+				conf.RabbitMq.Vhost = "/"
+				conf.RabbitMq.Username = "fetcharr"
+			},
+			wantErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			conf := validConfig()
+			tt.mutate(conf)
+			if err := Validate(conf); (err != nil) != tt.wantErr {
+				t.Errorf("Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
