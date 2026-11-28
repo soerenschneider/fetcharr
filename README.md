@@ -41,6 +41,28 @@ $ docker run -v $(pwd)/contrib:/config ghcr.io/soerenschneider/fetcharr -config 
 Head over to the [prebuilt binaries](https://github.com/soerenschneider/fetcharr/releases) and download the correct binary for your system.
 Use the example [systemd service file](contrib/fetcharr.service) to run it at boot.
 
+#### Verifying a release
+Every release ships `checksum.sha256`, signed keyless with [cosign](https://github.com/sigstore/cosign) by the
+release workflow:
+
+```shell
+cosign verify-blob checksum.sha256 \
+  --bundle checksum.sha256.sigstore.json \
+  --certificate-identity "https://github.com/soerenschneider/fetcharr/.github/workflows/release-please.yml@refs/heads/main" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+sha256sum -c checksum.sha256 --ignore-missing
+```
+
+Release container images are signed the same way and have an SBOM and build provenance attached:
+
+```shell
+cosign verify ghcr.io/soerenschneider/fetcharr:<version> \
+  --certificate-identity "https://github.com/soerenschneider/fetcharr/.github/workflows/release-please.yml@refs/heads/main" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+```
+
+The builds are reproducible: checking out the release tag and running `make release` yields the same checksums.
+
 ### From Source
 As a prerequesite, you need to have [Golang SDK](https://go.dev/dl/) installed. After that, you can install fetcharr from source by invoking:
 ```text
