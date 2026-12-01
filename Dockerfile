@@ -10,9 +10,12 @@ ARG TARGETARCH
 WORKDIR /src
 COPY . .
 
+# The code generator runs on the build host, so only the compile step targets TARGETARCH.
+RUN make generate
+
 # Same flags as the release binaries built with the Makefile.
 RUN GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
-    make generate && make compile VERSION="${VERSION}" COMMIT_HASH="${COMMIT_HASH}" OUTPUT=/fetcharr
+    make compile VERSION="${VERSION}" COMMIT_HASH="${COMMIT_HASH}" OUTPUT=/fetcharr
 
 
 FROM alpine:3.22.0
