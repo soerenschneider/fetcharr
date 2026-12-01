@@ -22,6 +22,8 @@ import (
 )
 
 const (
+	healthzPath = "/healthz"
+
 	defaultHistoryLimit = 50
 	maxHistoryLimit     = 1000
 )
@@ -92,7 +94,30 @@ func (s *WebhookServer) handler() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.withRemoteAddr(auth), nil
+
+	// healthz is for probes, not for API clients: it is not part of the spec, does not check the secret and ignores
+	// the base url, as probes talk to fetcharr directly.
+	root := http.NewServeMux()
+	root.HandleFunc(healthzPath, s.handleHealthz)
+	root.Handle("/", s.withRemoteAddr(auth))
+	return root, nil
+}
+
+func (s *WebhookServer) handleHealthz(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if s.shutdownOngoing.Load() {
+		// stop load balancers from sending new requests
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("shutting down\n"))
+		return
+	}
+	_, _ = w.Write([]byte("ok\n"))
 }
 
 func (s *WebhookServer) RequestSync(ctx context.Context, _ RequestSyncRequestObject) (RequestSyncResponseObject, error) {

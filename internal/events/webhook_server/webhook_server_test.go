@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/soerenschneider/fetcharr/api"
@@ -315,5 +316,46 @@ func TestWithBaseUrl(t *testing.T) {
 		if _, err := New(":0", WithBaseUrl(tt.baseUrl)); (err != nil) != tt.wantErr {
 			t.Errorf("WithBaseUrl(%q) error = %v, wantErr %v", tt.baseUrl, err, tt.wantErr)
 		}
+	}
+}
+
+func TestHealthz(t *testing.T) {
+	// neither the secret nor the base url apply to healthz
+	server, err := New(":0", WithSecret("s3cr3t"), WithBaseUrl("/fetcharr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := server.handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(handler)
+	t.Cleanup(ts.Close)
+
+	check := func(method string, wantStatus int) {
+		t.Helper()
+		req, _ := http.NewRequest(method, ts.URL+healthzPath, nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != wantStatus {
+			t.Errorf("%s %s = %d, want %d", method, healthzPath, resp.StatusCode, wantStatus)
+		}
+	}
+
+	check(http.MethodGet, http.StatusOK)
+	check(http.MethodHead, http.StatusOK)
+	check(http.MethodPost, http.StatusMethodNotAllowed)
+
+	server.shutdownOngoing.Store(true)
+	check(http.MethodGet, http.StatusServiceUnavailable)
+}
+
+// TestHealthzNotInSpec makes sure healthz stays an internal endpoint, clients should not call it.
+func TestHealthzNotInSpec(t *testing.T) {
+	if strings.Contains(string(api.Spec), healthzPath) {
+		t.Errorf("%s must not be part of the API spec", healthzPath)
 	}
 }

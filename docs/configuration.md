@@ -97,6 +97,9 @@ The endpoints are fixed and documented in the [OpenAPI spec](../api/openapi.yaml
 serves at `/api/v1/openapi.yaml`. The former `path` option has been removed, fetcharr refuses to start if it is set.
 With `base_url: /fetcharr`, all endpoints move below it, e.g. `POST /fetcharr/api/v1/sync`.
 
+For liveness and readiness probes, `GET /healthz` returns `200` while running and `503` once shutting down. It is not
+part of the API: it ignores `base_url` and is not in the spec.
+
 A Go client is available in [pkg/client](../pkg/client), its types in [pkg/models](../pkg/models). Both, and the
 server, are generated from the spec with `make generate`.
 
