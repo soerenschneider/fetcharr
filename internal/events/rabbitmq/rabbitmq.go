@@ -130,8 +130,7 @@ func (e *RabbitMqEventListener) Listen(ctx context.Context, eventChan chan event
 
 // recordError counts amqp errors by their code. amqp returns them as pointers, so the target must be a **amqp.Error.
 func recordError(err error) {
-	var amqpErr *amqp.Error
-	if errors.As(err, &amqpErr) {
+	if amqpErr, ok := errors.AsType[*amqp.Error](err); ok {
 		metrics.RabbitMqErrors.WithLabelValues(strconv.Itoa(amqpErr.Code)).Inc()
 	}
 }
