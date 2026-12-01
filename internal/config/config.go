@@ -154,6 +154,10 @@ func Read(file string) (*Config, error) {
 	}
 
 	conf := &Config{}
-	err = yaml.Unmarshal(content, conf)
+	dec := yaml.NewDecoder(bytes.NewReader(content))
+	dec.KnownFields(true) // a misspelt key is an error, not a silent default
+	if err := dec.Decode(&conf); err != nil {
+		return nil, fmt.Errorf("parse config %s: %w", file, err)
+	}
 	return conf, err
 }
