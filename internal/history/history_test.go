@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -152,5 +153,51 @@ func TestJsonlRecorder_LatestEdgeCases(t *testing.T) {
 
 	if _, err := recorder.Latest(0); err == nil {
 		t.Error("expected error for limit 0")
+	}
+}
+
+func TestJsonlRecorder_RecordAfterPartialLine(t *testing.T) {
+	tests := []struct {
+		name     string
+		existing string
+		want     []string
+	}{
+		{name: "partial line from a crash is skipped", existing: `{"syncer":"0"}` + "\n" + `{"syncer":"tru`, want: []string{"new", "0"}},
+		{name: "complete line without trailing newline is kept", existing: `{"syncer":"0"}`, want: []string{"new", "0"}},
+		{name: "empty file", existing: "", want: []string{"new"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "history.jsonl")
+			if err := os.WriteFile(path, []byte(tt.existing), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			recorder, err := NewJsonlRecorder(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := recorder.Record(models.HistoryEntry{Syncer: "new"}); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := recorder.Latest(10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var syncers []string
+			for _, e := range got {
+				syncers = append(syncers, e.Syncer)
+			}
+			if !reflect.DeepEqual(syncers, tt.want) {
+				t.Errorf("entries = %v, want %v", syncers, tt.want)
+			}
+
+			// the file must end with exactly one newline, ready for the next entry
+			content, _ := os.ReadFile(path)
+			if !strings.HasSuffix(string(content), "}\n") {
+				t.Errorf("file does not end with a terminated entry: %q", content)
+			}
+		})
 	}
 }

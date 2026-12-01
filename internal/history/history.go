@@ -92,17 +92,47 @@ func (r *JsonlRecorder) Record(entry models.HistoryEntry) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	f, err := os.OpenFile(r.path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o640) // #nosec G304
+	// read access is needed to check how the file ends, writes still always go to the end
+	f, err := os.OpenFile(r.path, os.O_RDWR|os.O_APPEND|os.O_CREATE, 0o640) // #nosec G304
 	if err != nil {
 		return fmt.Errorf("could not open history file: %w", err)
 	}
 
+	// A crash during a write can leave a partial line. Appending to it would merge the new entry into the broken line
+	// and lose it as well, so start a new line instead. The partial line is skipped when reading.
+	terminated, err := endsWithNewline(f)
+	if err != nil {
+		_ = f.Close()
+		return fmt.Errorf("could not check history file: %w", err)
+	}
+	if !terminated {
+		data = append([]byte{'\n'}, data...)
+	}
+
+	// a single write, so a crash can at most cut off this entry
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
 		return fmt.Errorf("could not write history entry: %w", err)
 	}
 
 	return f.Close()
+}
+
+// endsWithNewline reports whether f is empty or its last byte is a newline.
+func endsWithNewline(f *os.File) (bool, error) {
+	info, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	if info.Size() == 0 {
+		return true, nil
+	}
+
+	last := make([]byte, 1)
+	if _, err := f.ReadAt(last, info.Size()-1); err != nil {
+		return false, err
+	}
+	return last[0] == '\n', nil
 }
 
 // Latest returns up to limit of the most recent entries, newest first. Lines that can not be parsed, e.g. a line cut
