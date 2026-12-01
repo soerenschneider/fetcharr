@@ -32,7 +32,7 @@ ticker:
 
 webhook_server:
   address: :9999
-  path: /webhook
+  secret: change-me
 
 rabbitmq:
   broker: localhost

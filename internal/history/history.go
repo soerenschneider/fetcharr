@@ -1,6 +1,7 @@
 package history
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,35 +10,20 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rs/zerolog/log"
 	"github.com/soerenschneider/fetcharr/internal/syncer"
+	"github.com/soerenschneider/fetcharr/pkg/models"
 )
 
-// Entry describes a single sync run. It is written as one line of JSON.
-type Entry struct {
-	StartedAt   time.Time `json:"started_at"`
-	FinishedAt  time.Time `json:"finished_at"`
-	DurationSec float64   `json:"duration_s"`
-	Syncer      string    `json:"syncer"`
-	TriggeredBy []string  `json:"triggered_by,omitempty"`
-	Success     bool      `json:"success"`
-	Error       string    `json:"error,omitempty"`
+// maxLineSize caps a single history line, a sync with many transferred files results in a long line.
+const maxLineSize = 16 * 1024 * 1024
 
-	NumFiles                 int64    `json:"num_files"`
-	NumTransferredFiles      int64    `json:"num_transferred_files"`
-	NumCreatedFiles          int64    `json:"num_created_files"`
-	NumDeletedFiles          int64    `json:"num_deleted_files"`
-	TotalTransferredFileSize int64    `json:"total_transferred_file_size_bytes"`
-	TotalBytesReceived       int64    `json:"total_bytes_received"`
-	TotalBytesSent           int64    `json:"total_bytes_sent"`
-	Files                    []string `json:"files,omitempty"`
-}
-
-// NewEntry builds an entry from the outcome of a sync. stats may be nil if the sync failed.
-func NewEntry(syncerName string, triggeredBy []string, started, finished time.Time, stats *syncer.Stats, err error) Entry {
-	entry := Entry{
+// NewEntry builds a history entry from the outcome of a sync. stats may be nil if the sync failed.
+func NewEntry(syncerName string, triggeredBy []string, started, finished time.Time, stats *syncer.Stats, err error) models.HistoryEntry {
+	entry := models.HistoryEntry{
 		StartedAt:   started.UTC(),
 		FinishedAt:  finished.UTC(),
-		DurationSec: finished.Sub(started).Seconds(),
+		DurationS:   finished.Sub(started).Seconds(),
 		Syncer:      syncerName,
 		TriggeredBy: triggeredBy,
 		Success:     err == nil,
@@ -52,7 +38,7 @@ func NewEntry(syncerName string, triggeredBy []string, started, finished time.Ti
 		entry.NumTransferredFiles = stats.NumTransferredFiles
 		entry.NumCreatedFiles = stats.NumCreatedFiles
 		entry.NumDeletedFiles = stats.NumDeletedFiles
-		entry.TotalTransferredFileSize = stats.TotalTransferredFileSize
+		entry.TotalTransferredFileSizeBytes = stats.TotalTransferredFileSize
 		entry.TotalBytesReceived = stats.TotalBytesReceived
 		entry.TotalBytesSent = stats.TotalBytesSent
 		entry.Files = stats.Files
@@ -63,10 +49,17 @@ func NewEntry(syncerName string, triggeredBy []string, started, finished time.Ti
 
 // Recorder persists sync history.
 type Recorder interface {
-	Record(entry Entry) error
+	Record(entry models.HistoryEntry) error
 }
 
-// JsonlRecorder appends each entry as a JSON line to a file.
+// Reader reads sync history.
+type Reader interface {
+	// Latest returns up to limit of the most recent entries, newest first.
+	Latest(limit int) ([]models.HistoryEntry, error)
+}
+
+// JsonlRecorder appends each entry as a JSON line to a file. Entries use the API model, so the file format and the
+// history API stay the same.
 type JsonlRecorder struct {
 	path string
 	mu   sync.Mutex
@@ -89,7 +82,7 @@ func NewJsonlRecorder(path string) (*JsonlRecorder, error) {
 }
 
 // Record appends the entry. The file is opened per write so external rotation (e.g. logrotate) works without a restart.
-func (r *JsonlRecorder) Record(entry Entry) error {
+func (r *JsonlRecorder) Record(entry models.HistoryEntry) error {
 	data, err := json.Marshal(entry)
 	if err != nil {
 		return fmt.Errorf("could not marshal history entry: %w", err)
@@ -110,4 +103,54 @@ func (r *JsonlRecorder) Record(entry Entry) error {
 	}
 
 	return f.Close()
+}
+
+// Latest returns up to limit of the most recent entries, newest first. Lines that can not be parsed, e.g. a line cut
+// off by a crash, are skipped. A missing file means no sync has been recorded yet.
+func (r *JsonlRecorder) Latest(limit int) ([]models.HistoryEntry, error) {
+	if limit <= 0 {
+		return nil, errors.New("limit must be positive")
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	f, err := os.Open(r.path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return []models.HistoryEntry{}, nil
+		}
+		return nil, fmt.Errorf("could not open history file: %w", err)
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+
+	// ring buffer holding the last limit entries
+	ring := make([]models.HistoryEntry, limit)
+	count := 0
+
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 64*1024), maxLineSize)
+	lineNum := 0
+	for scanner.Scan() {
+		lineNum++
+		var entry models.HistoryEntry
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			log.Warn().Err(err).Int("line", lineNum).Msg("skipping invalid history line")
+			continue
+		}
+		ring[count%limit] = entry
+		count++
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("could not read history file: %w", err)
+	}
+
+	n := min(count, limit)
+	entries := make([]models.HistoryEntry, 0, n)
+	for i := 1; i <= n; i++ {
+		entries = append(entries, ring[(count-i)%limit])
+	}
+	return entries, nil
 }

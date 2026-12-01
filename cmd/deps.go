@@ -20,7 +20,16 @@ func buildSyncer(conf *config.Config) (syncer.Syncer, error) {
 	return nil, errors.New("unknown syncer")
 }
 
-func buildApp(conf *config.Config, syncImpl syncer.Syncer, events chan events.EventSyncRequest) (*internal.Fetcharr, error) {
+func buildHistory(conf *config.Config) (*history.JsonlRecorder, error) {
+	if len(conf.HistoryFile) == 0 {
+		return nil, nil
+	}
+
+	log.Info().Msgf("Recording sync history to %s", conf.HistoryFile)
+	return history.NewJsonlRecorder(conf.HistoryFile)
+}
+
+func buildApp(conf *config.Config, syncImpl syncer.Syncer, events chan events.EventSyncRequest, recorder history.Recorder) (*internal.Fetcharr, error) {
 	var opts []internal.FetcharrOpts
 
 	if conf.Timeout != 0 {
@@ -41,12 +50,7 @@ func buildApp(conf *config.Config, syncImpl syncer.Syncer, events chan events.Ev
 		opts = append(opts, internal.WithHooks(hooks))
 	}
 
-	if len(conf.HistoryFile) > 0 {
-		recorder, err := history.NewJsonlRecorder(conf.HistoryFile)
-		if err != nil {
-			return nil, err
-		}
-		log.Info().Msgf("Recording sync history to %s", conf.HistoryFile)
+	if recorder != nil {
 		opts = append(opts, internal.WithHistory(recorder))
 	}
 

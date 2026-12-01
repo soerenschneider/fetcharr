@@ -1,0 +1,200 @@
+---
+openapi: 3.0.3
+info:
+  title: fetcharr
+  description: |
+    Trigger syncs and read the sync history of fetcharr.
+
+    If a shared secret is configured (`webhook_server.secret`), requesting a sync requires it as bearer token:
+    `Authorization: Bearer <secret>`. All other operations are public.
+  version: v1
+  license:
+    name: MIT
+
+servers:
+  - url: /api/v1
+
+paths:
+  /sync:
+    post:
+      operationId: requestSync
+      summary: Request a sync
+      description: |
+        Queues a sync and returns immediately. Requests arriving while a sync is already queued are coalesced into it.
+      # the secret is optional, it is only required if configured
+      security:
+        - sharedSecret: []
+        - {}
+      responses:
+        "202":
+          description: The sync request has been accepted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /history:
+    get:
+      operationId: getHistory
+      summary: Get the sync history
+      description: Returns the most recent sync runs, newest first. Requires `history_file` to be configured.
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of entries to return.
+          required: false
+          # distinguish a missing limit from an invalid limit=0
+          x-go-type-skip-optional-pointer: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 50
+      responses:
+        "200":
+          description: The most recent sync runs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/History"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: The sync history is not enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /openapi.yaml:
+    get:
+      operationId: getOpenApiSpec
+      summary: Get this OpenAPI spec
+      responses:
+        "200":
+          description: The OpenAPI spec.
+          content:
+            application/yaml:
+              schema:
+                type: string
+                format: binary
+
+components:
+  securitySchemes:
+    sharedSecret:
+      type: http
+      scheme: bearer
+      description: The shared secret configured in `webhook_server.secret`.
+
+  responses:
+    BadRequest:
+      description: The request is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: The shared secret is missing or wrong.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unavailable:
+      description: fetcharr is busy or shutting down, try again later.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalError:
+      description: An internal error occurred.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    History:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryEntry"
+
+    HistoryEntry:
+      type: object
+      required:
+        - started_at
+        - finished_at
+        - duration_s
+        - syncer
+        - success
+        - num_files
+        - num_transferred_files
+        - num_created_files
+        - num_deleted_files
+        - total_transferred_file_size_bytes
+        - total_bytes_received
+        - total_bytes_sent
+      properties:
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        duration_s:
+          type: number
+          format: double
+        syncer:
+          type: string
+          example: rsync
+        triggered_by:
+          description: Distinct sources of all events covered by this run.
+          type: array
+          items:
+            type: string
+          example: [webhook]
+        success:
+          type: boolean
+        error:
+          description: The error, if the sync failed.
+          type: string
+        num_files:
+          type: integer
+          format: int64
+        num_transferred_files:
+          type: integer
+          format: int64
+        num_created_files:
+          type: integer
+          format: int64
+        num_deleted_files:
+          type: integer
+          format: int64
+        total_transferred_file_size_bytes:
+          description: Size of the transferred files.
+          type: integer
+          format: int64
+        total_bytes_received:
+          description: Bytes received over the wire, including protocol overhead.
+          type: integer
+          format: int64
+        total_bytes_sent:
+          type: integer
+          format: int64
+        files:
+          description: Names of the transferred files.
+          type: array
+          items:
+            type: string

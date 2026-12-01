@@ -29,6 +29,7 @@
 ## Sync History
 If `history_file` is set, fetcharr appends one JSON object per sync run to that file. The directory must exist; the file
 is created if needed and re-opened for every write, so it can be rotated externally (e.g. by logrotate).
+If the `webhook_server` event source is enabled, the history is also available via `GET /api/v1/history`.
 
 ```json
 {"started_at":"2026-12-01T10:00:00Z","finished_at":"2026-12-01T10:01:30Z","duration_s":90,"syncer":"rsync","triggered_by":["webhook"],"success":true,"num_files":4,"num_transferred_files":1,"num_created_files":1,"num_deleted_files":0,"total_transferred_file_size_bytes":104857600,"total_bytes_received":104883364,"total_bytes_sent":67,"files":["My.Movie.2024.mkv"]}
@@ -86,9 +87,34 @@ jq -rs 'group_by(.started_at[:10])[] | "\(.[0].started_at[:10]) \(map(.total_tra
 | Field Name      | Description                                                                        | YAML Key                | Data Type            | Optional     |
 |-----------------|------------------------------------------------------------------------------------|-------------------------|----------------------|--------------|
 | `Address`       | The Webhook address (required if `"webhook"` is in `EventSourceImpl`).             | `"address"`             | String               | Yes          |
-| `Path`          | The Webhook path (optional, must start with "/").                                  | `"path"`                | String               | Yes          |
+| `Secret`        | Shared secret clients must send as `Authorization: Bearer <secret>` to request a sync. Strongly recommended. | `"secret"` | String | Yes |
+| `BaseUrl`       | Path prefix to serve the API under, e.g. `/fetcharr` when running behind a reverse proxy. Must start and must not end with "/". | `"base_url"` | String | Yes |
 | `TlsCertFile`   | The TLS certificate file path for Webhook (required unless `TlsKeyFile` is empty). | `"tls_cert_file"`       | String (File Path)   | Yes          |
 | `TlsKeyFile`    | The TLS key file path for Webhook (required unless `TlsCertFile` is empty).        | `"tls_key_file"`        | String (File Path)   | Yes          |
+
+The endpoints are fixed and documented in the [OpenAPI spec](../api/openapi.yaml), which a running instance also
+serves at `/api/v1/openapi.yaml`. The former `path` option has been removed, fetcharr refuses to start if it is set.
+With `base_url: /fetcharr`, all endpoints move below it, e.g. `POST /fetcharr/api/v1/sync`.
+
+A Go client is available in [pkg/client](../pkg/client), its types in [pkg/models](../pkg/models). Both, and the
+server, are generated from the spec with `make generate`.
+
+```go
+c, err := client.New("https://proxy.tld/fetcharr", client.WithSecret(secret))
+sync, err := c.RequestSyncWithResponse(ctx)
+history, err := c.GetHistoryWithResponse(ctx, &models.GetHistoryParams{})
+```
+
+| Endpoint                   | Description                                                                    |
+|----------------------------|--------------------------------------------------------------------------------|
+| `POST /api/v1/sync`        | Requests a sync, returns `202 Accepted`. Requires the secret, if configured    |
+| `GET /api/v1/history`      | Returns the most recent sync runs, newest first. Optional `limit` (1-1000, default 50). Requires `history_file` |
+| `GET /api/v1/openapi.yaml` | The OpenAPI spec                                                               |
+
+```shell
+curl -X POST -H "Authorization: Bearer ${SECRET}" http://localhost:9999/api/v1/sync
+curl "http://localhost:9999/api/v1/history?limit=10"
+```
 
 ### Ticker Object
 | Field Name         | Description                                                | YAML Key       | Data Type            | Optional |

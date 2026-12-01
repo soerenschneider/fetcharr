@@ -12,6 +12,7 @@ Fetcharr is a [daemon](https://en.wikipedia.org/wiki/Daemon_(computing)) running
 🔌 Multiple pluggable event notifiers that invoke sync process (Kafka, RabbitMQ, webhooks, time-based)<br/>
 🪝 Support for defining multiple pre- and post-hooks<br/>
 🔭 Observability through Prometheus metrics<br/>
+📜 Sync history as JSONL file, also available via a small [HTTP API](api/openapi.yaml)<br/>
 
 ## Why would I need this?
 

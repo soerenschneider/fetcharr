@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -10,10 +11,11 @@ import (
 	"github.com/soerenschneider/fetcharr/internal/events/rabbitmq"
 	"github.com/soerenschneider/fetcharr/internal/events/ticker"
 	"github.com/soerenschneider/fetcharr/internal/events/webhook_server"
+	"github.com/soerenschneider/fetcharr/internal/history"
 	"go.uber.org/multierr"
 )
 
-func buildEventSources(conf *config.Config) ([]events.EventSource, error) {
+func buildEventSources(conf *config.Config, historyReader history.Reader) ([]events.EventSource, error) {
 	var eventSources []events.EventSource
 
 	var errs error
@@ -25,7 +27,7 @@ func buildEventSources(conf *config.Config) ([]events.EventSource, error) {
 		case "kafka":
 			impl, err = buildKafka(conf)
 		case "webhook_server":
-			impl, err = buildWebhook(conf)
+			impl, err = buildWebhook(conf, historyReader)
 		case "ticker":
 			impl, err = buildTicker(conf)
 		case "rabbitmq":
@@ -83,12 +85,23 @@ func buildRabbitMq(conf *config.Config) (*rabbitmq.RabbitMqEventListener, error)
 	return rabbitmq.New(conn, conf.RabbitMq.QueueName, opts...)
 }
 
-func buildWebhook(conf *config.Config) (*webhook_server.WebhookServer, error) {
+func buildWebhook(conf *config.Config, historyReader history.Reader) (*webhook_server.WebhookServer, error) {
+	if len(conf.Webhook.Path) > 0 {
+		return nil, errors.New("webhook_server.path is not supported anymore, the endpoint is fixed to POST /api/v1/sync")
+	}
+
 	var opts []webhook_server.WebhookServerOpts
 
-	// add webhook_server path
-	if len(conf.Webhook.Path) > 0 {
-		opts = append(opts, webhook_server.WithPath(conf.Webhook.Path))
+	if len(conf.Webhook.Secret) > 0 {
+		opts = append(opts, webhook_server.WithSecret(conf.Webhook.Secret))
+	}
+
+	if historyReader != nil {
+		opts = append(opts, webhook_server.WithHistory(historyReader))
+	}
+
+	if len(conf.Webhook.BaseUrl) > 0 {
+		opts = append(opts, webhook_server.WithBaseUrl(conf.Webhook.BaseUrl))
 	}
 
 	// add tls keys

@@ -70,7 +70,11 @@ type Config struct {
 		Address string `yaml:"address"`
 
 		// Advanced options
-		Path        string `yaml:"path" validate:"omitempty,startswith=/"`
+		Secret string `yaml:"secret"`
+		// BaseUrl is a path prefix the API is served under, e.g. when running behind a reverse proxy.
+		BaseUrl string `yaml:"base_url" validate:"omitempty,startswith=/,endsnotwith=/,excludesall=?#{} "`
+		// Deprecated: the endpoint is fixed now, only kept to fail loudly instead of silently ignoring it.
+		Path        string `yaml:"path"`
 		TlsCertFile string `yaml:"tls_cert_file" validate:"required_unless=TlsKeyFile '',omitempty,filepath"`
 		TlsKeyFile  string `yaml:"tls_key_file" validate:"required_unless=TlsCertFile '',omitempty,filepath"`
 	} `yaml:"webhook_server"`

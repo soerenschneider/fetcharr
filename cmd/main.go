@@ -14,6 +14,7 @@ import (
 	"github.com/soerenschneider/fetcharr/internal"
 	"github.com/soerenschneider/fetcharr/internal/config"
 	"github.com/soerenschneider/fetcharr/internal/events"
+	"github.com/soerenschneider/fetcharr/internal/history"
 	"github.com/soerenschneider/fetcharr/internal/metrics"
 	"github.com/soerenschneider/fetcharr/internal/syncer"
 )
@@ -79,12 +80,23 @@ func main() {
 		log.Fatal().Err(err).Msg("could not build syncer")
 	}
 
-	deps.app, err = buildApp(conf, deps.syncImpl, deps.eventsChan)
+	historyFile, err := buildHistory(conf)
+	if err != nil {
+		log.Fatal().Err(err).Msg("could not build history")
+	}
+	// avoid handing out typed nil interfaces
+	var recorder history.Recorder
+	var historyReader history.Reader
+	if historyFile != nil {
+		recorder, historyReader = historyFile, historyFile
+	}
+
+	deps.app, err = buildApp(conf, deps.syncImpl, deps.eventsChan, recorder)
 	if err != nil {
 		log.Fatal().Err(err).Msg("could not build runner")
 	}
 
-	deps.eventSources, err = buildEventSources(conf)
+	deps.eventSources, err = buildEventSources(conf, historyReader)
 	if err != nil {
 		log.Fatal().Err(err).Msg("could not build event sources")
 	}

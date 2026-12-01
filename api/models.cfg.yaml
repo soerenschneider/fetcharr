@@ -1,0 +1,8 @@
+---
+package: models
+output: ../pkg/models/models.gen.go
+generate:
+  models: true
+output-options:
+  # optional fields as plain values with omitempty, matching the history file format
+  prefer-skip-optional-pointer: true

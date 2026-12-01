@@ -1,0 +1,12 @@
+---
+package: webhook_server
+output: ../internal/events/webhook_server/server.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+# the models are generated into pkg/models, see models.cfg.yaml
+additional-imports:
+  - package: github.com/soerenschneider/fetcharr/pkg/models
+    alias: .
+output-options:
+  prefer-skip-optional-pointer: true

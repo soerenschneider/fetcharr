@@ -51,6 +51,13 @@ fmt-check:
 lint:
 	golangci-lint run
 
+# regenerates the models, client and server from api/openapi.yaml
+generate:
+	go generate ./api/
+
+generate-check: generate
+	git diff --exit-code -- pkg/models pkg/client internal/events/webhook_server
+
 tidy:
 	go mod tidy
 

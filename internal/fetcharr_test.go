@@ -9,9 +9,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/soerenschneider/fetcharr/internal/events"
-	"github.com/soerenschneider/fetcharr/internal/history"
 	"github.com/soerenschneider/fetcharr/internal/metrics"
 	"github.com/soerenschneider/fetcharr/internal/syncer"
+	"github.com/soerenschneider/fetcharr/pkg/models"
 )
 
 // fakeSyncer signals each sync start on started and blocks until release receives a value.
@@ -161,17 +161,17 @@ func TestNoSyncWithoutEvents(t *testing.T) {
 }
 
 type fakeRecorder struct {
-	entries chan history.Entry
+	entries chan models.HistoryEntry
 }
 
-func (f *fakeRecorder) Record(entry history.Entry) error {
+func (f *fakeRecorder) Record(entry models.HistoryEntry) error {
 	f.entries <- entry
 	return nil
 }
 
 func TestSyncIsRecordedInHistory(t *testing.T) {
 	s := newFakeSyncer()
-	recorder := &fakeRecorder{entries: make(chan history.Entry, 10)}
+	recorder := &fakeRecorder{entries: make(chan models.HistoryEntry, 10)}
 	eventChan := startFetcharr(t, s, 0, WithHistory(recorder))
 
 	sendEventFrom(t, eventChan, "ticker")

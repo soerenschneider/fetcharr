@@ -52,6 +52,26 @@ func TestValidateEventSources(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "webhook_server with base url",
+			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "/fetcharr" },
+			wantErr: false,
+		},
+		{
+			name:    "webhook_server base url without leading slash",
+			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "fetcharr" },
+			wantErr: true,
+		},
+		{
+			name:    "webhook_server base url with trailing slash",
+			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "/fetcharr/" },
+			wantErr: true,
+		},
+		{
+			name:    "webhook_server base url with mux wildcard",
+			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "/{x}" },
+			wantErr: true,
+		},
+		{
 			name:    "ticker without interval",
 			mutate:  func(conf *Config) { conf.EventSourceImpl = []string{"ticker"} },
 			wantErr: true,
