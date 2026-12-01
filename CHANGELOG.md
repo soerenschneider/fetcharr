@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.5.0](https://github.com/soerenschneider/fetcharr/compare/v1.4.0...v1.5.0) (2026-12-01)
+
+
+### Features
+
+* add jsonl sync history ([12812a7](https://github.com/soerenschneider/fetcharr/commit/12812a7924901e8841636ac4800c4b887323af2d))
+* **api:** add openapi spec, generated client and history endpoint ([054030e](https://github.com/soerenschneider/fetcharr/commit/054030e55a2e28a2e5bbd5b3d515f6df2736f6ed))
+* **api:** move the api out of the webhook_server event source ([5fe08f1](https://github.com/soerenschneider/fetcharr/commit/5fe08f120b1ddb19797950c2e2b1ebbda905b27c))
+* **webhook:** add healthz endpoint ([a399fcd](https://github.com/soerenschneider/fetcharr/commit/a399fcd5d45bd1beeb866ec4ac1797b05f262731))
+
+
+### Bug Fixes
+
+* **config:** add missing imports ([7e8ba1e](https://github.com/soerenschneider/fetcharr/commit/7e8ba1ec5d8b92ab8eeac1f40cd6d6b2fe331079))
+* **deps:** bump go.yaml.in dependency ([d22f3ee](https://github.com/soerenschneider/fetcharr/commit/d22f3eefa43d001cf10aeeb8b0dcbc457d9900d7))
+* **history:** prepend newline when writing data if history does not end with newline ([c731d3e](https://github.com/soerenschneider/fetcharr/commit/c731d3ee16a5a8b6465b2bed79d137776b995b00))
+* use correct prometheus metrics type ([5327beb](https://github.com/soerenschneider/fetcharr/commit/5327beb5c135b76c0003577c8ad51f81cfc23861))
+* **webhook:** only trust forwarding headers from trusted proxies ([90e6ed8](https://github.com/soerenschneider/fetcharr/commit/90e6ed8c3101d4f6b690f9aaa2fe3cd1bae7efb4))
+
 ## [1.4.0](https://github.com/soerenschneider/fetcharr/compare/v1.3.0...v1.4.0) (2026-11-28)
 
 
