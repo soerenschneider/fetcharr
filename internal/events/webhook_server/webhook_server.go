@@ -6,9 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
-	"strings"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -41,6 +40,8 @@ type WebhookServer struct {
 	history    history.Reader
 	// baseUrl is an optional path prefix, the API is served under baseUrl + the server url from the spec.
 	baseUrl string
+	// trustedProxies may set X-Forwarded-For and X-Real-IP, the headers of everybody else are ignored.
+	trustedProxies []netip.Prefix
 }
 
 // the server implements the operations defined in api/openapi.yaml
@@ -91,7 +92,7 @@ func (s *WebhookServer) handler() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return withRemoteAddr(auth), nil
+	return s.withRemoteAddr(auth), nil
 }
 
 func (s *WebhookServer) RequestSync(ctx context.Context, _ RequestSyncRequestObject) (RequestSyncResponseObject, error) {
@@ -216,25 +217,4 @@ func (w *WebhookServer) Listen(ctx context.Context, eventChan chan events.EventS
 	case err := <-errChan:
 		return err
 	}
-}
-
-func getIP(r *http.Request) string {
-	xff := r.Header.Get("X-Forwarded-For")
-	if xff != "" {
-		ips := strings.Split(xff, ",")
-		if len(ips) > 0 {
-			return strings.TrimSpace(ips[0])
-		}
-	}
-
-	xrip := r.Header.Get("X-Real-IP")
-	if xrip != "" {
-		return xrip
-	}
-
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return ip
 }

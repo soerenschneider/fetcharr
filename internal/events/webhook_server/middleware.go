@@ -15,9 +15,9 @@ import (
 type remoteAddrKey struct{}
 
 // withRemoteAddr makes the client's address available to the strict handlers, which do not get the request.
-func withRemoteAddr(next http.Handler) http.Handler {
+func (s *WebhookServer) withRemoteAddr(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), remoteAddrKey{}, getIP(r))
+		ctx := context.WithValue(r.Context(), remoteAddrKey{}, s.clientIP(r))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -54,7 +54,7 @@ func (s *WebhookServer) requireSecret(next http.Handler, basePath string) (http.
 		// comparing hashes keeps the comparison constant time regardless of the token's length
 		tokenHash := sha256.Sum256([]byte(token))
 		if !strings.EqualFold(scheme, "Bearer") || subtle.ConstantTimeCompare(tokenHash[:], s.secretHash) != 1 {
-			log.Warn().Str("remote", getIP(r)).Str("path", r.URL.Path).Msg("Rejected request with missing or wrong secret")
+			log.Warn().Str("remote", remoteAddr(r.Context())).Str("path", r.URL.Path).Msg("Rejected request with missing or wrong secret")
 			writeError(w, http.StatusUnauthorized, "missing or wrong secret")
 			return
 		}

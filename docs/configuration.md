@@ -89,6 +89,7 @@ jq -rs 'group_by(.started_at[:10])[] | "\(.[0].started_at[:10]) \(map(.total_tra
 | `Address`       | The Webhook address (required if `"webhook"` is in `EventSourceImpl`).             | `"address"`             | String               | Yes          |
 | `Secret`        | Shared secret clients must send as `Authorization: Bearer <secret>` to request a sync. Strongly recommended. | `"secret"` | String | Yes |
 | `BaseUrl`       | Path prefix to serve the API under, e.g. `/fetcharr` when running behind a reverse proxy. Must start and must not end with "/". | `"base_url"` | String | Yes |
+| `TrustedProxies` | IPs or CIDRs of reverse proxies allowed to set `X-Forwarded-For` and `X-Real-IP`. These headers are ignored for everyone else, the client is the connecting address. | `"trusted_proxies"` | Array of strings | Yes |
 | `TlsCertFile`   | The TLS certificate file path for Webhook (required unless `TlsKeyFile` is empty). | `"tls_cert_file"`       | String (File Path)   | Yes          |
 | `TlsKeyFile`    | The TLS key file path for Webhook (required unless `TlsCertFile` is empty).        | `"tls_key_file"`        | String (File Path)   | Yes          |
 

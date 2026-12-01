@@ -72,6 +72,16 @@ func TestValidateEventSources(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "webhook_server with trusted proxies",
+			mutate:  func(conf *Config) { conf.Webhook.TrustedProxies = []string{"10.0.0.1", "192.168.0.0/16", "fd00::/8"} },
+			wantErr: false,
+		},
+		{
+			name:    "webhook_server with invalid trusted proxy",
+			mutate:  func(conf *Config) { conf.Webhook.TrustedProxies = []string{"proxy.local"} },
+			wantErr: true,
+		},
+		{
 			name:    "ticker without interval",
 			mutate:  func(conf *Config) { conf.EventSourceImpl = []string{"ticker"} },
 			wantErr: true,

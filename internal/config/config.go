@@ -73,6 +73,8 @@ type Config struct {
 		Secret string `yaml:"secret"`
 		// BaseUrl is a path prefix the API is served under, e.g. when running behind a reverse proxy.
 		BaseUrl string `yaml:"base_url" validate:"omitempty,startswith=/,endsnotwith=/,excludesall=?#{} "`
+		// TrustedProxies may set X-Forwarded-For and X-Real-IP.
+		TrustedProxies []string `yaml:"trusted_proxies" validate:"dive,ip|cidr"`
 		// Deprecated: the endpoint is fixed now, only kept to fail loudly instead of silently ignoring it.
 		Path        string `yaml:"path"`
 		TlsCertFile string `yaml:"tls_cert_file" validate:"required_unless=TlsKeyFile '',omitempty,filepath"`

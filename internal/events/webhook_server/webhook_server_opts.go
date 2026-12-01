@@ -55,6 +55,22 @@ func WithBaseUrl(baseUrl string) func(w *WebhookServer) error {
 	}
 }
 
+// WithTrustedProxies honours X-Forwarded-For and X-Real-IP for requests from these IPs or CIDRs.
+func WithTrustedProxies(proxies []string) func(w *WebhookServer) error {
+	return func(w *WebhookServer) error {
+		if len(proxies) == 0 {
+			return errors.New("empty trusted proxies")
+		}
+
+		prefixes, err := parseTrustedProxies(proxies)
+		if err != nil {
+			return err
+		}
+		w.trustedProxies = prefixes
+		return nil
+	}
+}
+
 // WithHistory serves the sync history.
 func WithHistory(reader history.Reader) func(w *WebhookServer) error {
 	return func(w *WebhookServer) error {

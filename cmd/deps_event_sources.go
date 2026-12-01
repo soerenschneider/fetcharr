@@ -104,6 +104,10 @@ func buildWebhook(conf *config.Config, historyReader history.Reader) (*webhook_s
 		opts = append(opts, webhook_server.WithBaseUrl(conf.Webhook.BaseUrl))
 	}
 
+	if len(conf.Webhook.TrustedProxies) > 0 {
+		opts = append(opts, webhook_server.WithTrustedProxies(conf.Webhook.TrustedProxies))
+	}
+
 	// add tls keys
 	if len(conf.Webhook.TlsCertFile) > 0 && len(conf.Webhook.TlsKeyFile) > 0 {
 		opts = append(opts, webhook_server.WithTLS(conf.Webhook.TlsCertFile, conf.Webhook.TlsKeyFile))
