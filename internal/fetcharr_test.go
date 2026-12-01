@@ -2,12 +2,14 @@ package internal
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/soerenschneider/fetcharr/internal/events"
+	"github.com/soerenschneider/fetcharr/internal/history"
 	"github.com/soerenschneider/fetcharr/internal/metrics"
 	"github.com/soerenschneider/fetcharr/internal/syncer"
 )
@@ -42,11 +44,11 @@ func (f *fakeSyncer) Name() string {
 	return "fake"
 }
 
-func startFetcharr(t *testing.T, s syncer.Syncer, cooldown time.Duration) chan events.EventSyncRequest {
+func startFetcharr(t *testing.T, s syncer.Syncer, cooldown time.Duration, opts ...FetcharrOpts) chan events.EventSyncRequest {
 	t.Helper()
 
 	eventChan := make(chan events.EventSyncRequest)
-	app, err := NewFetcharr(s, eventChan, WithCooldownTimer(cooldown))
+	app, err := NewFetcharr(s, eventChan, append([]FetcharrOpts{WithCooldownTimer(cooldown)}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,9 +69,14 @@ func startFetcharr(t *testing.T, s syncer.Syncer, cooldown time.Duration) chan e
 
 func sendEvent(t *testing.T, eventChan chan events.EventSyncRequest) {
 	t.Helper()
+	sendEventFrom(t, eventChan, "test")
+}
+
+func sendEventFrom(t *testing.T, eventChan chan events.EventSyncRequest, source string) {
+	t.Helper()
 
 	select {
-	case eventChan <- events.EventSyncRequest{Source: "test"}:
+	case eventChan <- events.EventSyncRequest{Source: source}:
 	case <-time.After(time.Second):
 		t.Fatal("event was not accepted")
 	}
@@ -151,4 +158,51 @@ func TestNoSyncWithoutEvents(t *testing.T) {
 	startFetcharr(t, s, 0)
 
 	expectNoSyncStart(t, s, 200*time.Millisecond)
+}
+
+type fakeRecorder struct {
+	entries chan history.Entry
+}
+
+func (f *fakeRecorder) Record(entry history.Entry) error {
+	f.entries <- entry
+	return nil
+}
+
+func TestSyncIsRecordedInHistory(t *testing.T) {
+	s := newFakeSyncer()
+	recorder := &fakeRecorder{entries: make(chan history.Entry, 10)}
+	eventChan := startFetcharr(t, s, 0, WithHistory(recorder))
+
+	sendEventFrom(t, eventChan, "ticker")
+	expectSyncStart(t, s, time.Second)
+
+	// events while syncing are covered by the follow-up sync, duplicates are only listed once
+	coalesced := metrics.EventsIgnored.WithLabelValues("kafka")
+	before := testutil.ToFloat64(coalesced)
+	sendEventFrom(t, eventChan, "webhook_server")
+	sendEventFrom(t, eventChan, "kafka")
+	sendEventFrom(t, eventChan, "kafka")
+	deadline := time.Now().Add(time.Second)
+	for testutil.ToFloat64(coalesced)-before < 2 {
+		if time.Now().After(deadline) {
+			t.Fatal("events were not coalesced")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	s.release <- struct{}{}
+
+	expectSyncStart(t, s, time.Second)
+	s.release <- struct{}{}
+
+	for _, want := range [][]string{{"ticker"}, {"webhook_server", "kafka"}} {
+		select {
+		case entry := <-recorder.entries:
+			if !entry.Success || entry.Syncer != "fake" || !slices.Equal(entry.TriggeredBy, want) {
+				t.Errorf("unexpected entry %+v, want triggered_by %v", entry, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("expected history entry")
+		}
+	}
 }

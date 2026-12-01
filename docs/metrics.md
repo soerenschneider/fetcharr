@@ -20,6 +20,7 @@ All metrics are namespaced with `fetcharr`.
 | runner_hook_error_total        | Hook errors total count (by type)             | GaugeVec   | type   |
 | runner_sync_timestamp_seconds  | Most recent synchronization timestamp         | Gauge      |        |
 | runner_sync_errors_total       | Runner errors total count (by implementation) | GaugeVec   | impl   |
+| runner_history_errors_total    | Errors while writing the sync history         | Counter    |        |
 
 ## Subsystem Events
 | Metric Name                       | Description                                                    | Type       | Labels |

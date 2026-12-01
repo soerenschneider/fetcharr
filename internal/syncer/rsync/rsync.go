@@ -135,6 +135,8 @@ func parseRsyncOutput(output string) syncer.Stats {
 				stats.NumDeletedFiles = extractInt(valueStr)
 			case "total file size":
 				stats.TotalFileSize = extractInt(valueStr)
+			case "total transferred file size":
+				stats.TotalTransferredFileSize = extractInt(valueStr)
 			case "total bytes sent":
 				stats.TotalBytesSent = extractInt(valueStr)
 			case "total bytes received":

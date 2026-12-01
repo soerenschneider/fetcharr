@@ -11,8 +11,10 @@ type Stats struct {
 	NumDeletedFiles     int64
 	NumTransferredFiles int64
 	TotalFileSize       int64
-	TotalBytesSent      int64
-	TotalBytesReceived  int64
+	// TotalTransferredFileSize is the size of the files that were actually transferred.
+	TotalTransferredFileSize int64
+	TotalBytesSent           int64
+	TotalBytesReceived       int64
 
 	TotalFileSizeHumanized      string
 	TotalBytesSentHumanized     string

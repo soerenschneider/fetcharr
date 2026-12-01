@@ -32,6 +32,13 @@ var (
 		Name:      "sync_timestamp_seconds",
 	})
 
+	HistoryErrors = promauto.NewCounter(prometheus.CounterOpts{
+		Namespace: namespace,
+		Subsystem: runnerSubsystem,
+		Name:      "history_errors_total",
+		Help:      "Errors while writing the sync history",
+	})
+
 	RunnerErrors = promauto.NewCounterVec(prometheus.CounterOpts{
 		Namespace: namespace,
 		Subsystem: runnerSubsystem,

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/soerenschneider/fetcharr/internal/history"
 	"github.com/soerenschneider/fetcharr/internal/hooks"
 )
 
@@ -33,6 +34,17 @@ func WithHooks(h []hooks.Hook) FetcharrOpts {
 		}
 
 		r.hooks = *hookExecutor
+		return nil
+	}
+}
+
+func WithHistory(recorder history.Recorder) FetcharrOpts {
+	return func(r *Fetcharr) error {
+		if recorder == nil {
+			return errors.New("empty history recorder supplied")
+		}
+
+		r.history = recorder
 		return nil
 	}
 }

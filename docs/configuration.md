@@ -8,6 +8,7 @@
 | `EventSourceImpl` | An array of event source implementations. Valid choices are "kafka", "webhook" and "ticker" | `"events_impl"`  | Array of strings     | Yes      |
 | `CooldownTimer`   | Minimum duration between the end of a sync and the start of the next one. Events received in the meantime are coalesced into a single follow-up sync. Defaults to 30s | `"cooldown_timer"` | Duration | Yes |
 | `MetricsAddr`     | The metrics server address (optional, must be in the format "host:port").                   | `"metrics_addr"` | String (TCP Address) | Yes      |
+| `HistoryFile`     | Path of a [JSONL](https://jsonlines.org/) file every sync run is appended to. See [Sync History](#sync-history). | `"history_file"` | String (File Path) | Yes |
 | `Rsync`           | Configuration for the Rsync syncer                                                          | `"rsync"`        | Object               | No       |
 | `Kafka`           | Kafka event source configuration                                                            | `"kafka"`        | Kafka (see below)    | Yes      |
 | `RabbitMQ`        | RabbitMQ event source configuration                                                         | `"rabbitmq"`     | RabbitMq (see below) | Yes      |
@@ -24,6 +25,36 @@
 | `ExcludePattern`    | The pattern for excluding files during synchronization.              | `"exclude"`             | String               | Yes         |
 | `RemoveSourceFiles` | Flag to remove source files after successful sync.                   | `"remove_source_files"` | Boolean              | Yes         |
 | `RemoteShell`       | The remote shell command (optional). Can be used to set ssh options. | `"remote_shell"`        | String               | Yes         |
+
+## Sync History
+If `history_file` is set, fetcharr appends one JSON object per sync run to that file. The directory must exist; the file
+is created if needed and re-opened for every write, so it can be rotated externally (e.g. by logrotate).
+
+```json
+{"started_at":"2026-12-01T10:00:00Z","finished_at":"2026-12-01T10:01:30Z","duration_s":90,"syncer":"rsync","triggered_by":["webhook"],"success":true,"num_files":4,"num_transferred_files":1,"num_created_files":1,"num_deleted_files":0,"total_transferred_file_size_bytes":104857600,"total_bytes_received":104883364,"total_bytes_sent":67,"files":["My.Movie.2024.mkv"]}
+```
+
+| Field                               | Description                                                                 |
+|-------------------------------------|-----------------------------------------------------------------------------|
+| `started_at`, `finished_at`         | Start and end of the sync (UTC, RFC 3339)                                   |
+| `duration_s`                        | Duration of the sync in seconds                                             |
+| `triggered_by`                      | Distinct sources of all events covered by this run (coalesced events included) |
+| `success`, `error`                  | Whether the sync succeeded, and the error if it did not                     |
+| `num_transferred_files`             | Number of files that were transferred                                       |
+| `total_transferred_file_size_bytes` | Size of the transferred files                                               |
+| `total_bytes_received`              | Bytes received over the wire, including protocol overhead                   |
+| `files`                             | Names of the transferred files                                              |
+
+Some examples using [jq](https://jqlang.org/):
+
+```shell
+# all transferred files
+jq -r '.files[]?' history.jsonl
+# failed runs
+jq 'select(.success | not) | {started_at, error}' history.jsonl
+# total bytes transferred per day
+jq -rs 'group_by(.started_at[:10])[] | "\(.[0].started_at[:10]) \(map(.total_transferred_file_size_bytes) | add)"' history.jsonl
+```
 
 ## Event Sources
 

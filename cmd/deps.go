@@ -7,6 +7,7 @@ import (
 	"github.com/soerenschneider/fetcharr/internal"
 	"github.com/soerenschneider/fetcharr/internal/config"
 	"github.com/soerenschneider/fetcharr/internal/events"
+	"github.com/soerenschneider/fetcharr/internal/history"
 	"github.com/soerenschneider/fetcharr/internal/syncer"
 	"github.com/soerenschneider/fetcharr/internal/syncer/rsync"
 )
@@ -38,6 +39,15 @@ func buildApp(conf *config.Config, syncImpl syncer.Syncer, events chan events.Ev
 			return nil, err
 		}
 		opts = append(opts, internal.WithHooks(hooks))
+	}
+
+	if len(conf.HistoryFile) > 0 {
+		recorder, err := history.NewJsonlRecorder(conf.HistoryFile)
+		if err != nil {
+			return nil, err
+		}
+		log.Info().Msgf("Recording sync history to %s", conf.HistoryFile)
+		opts = append(opts, internal.WithHistory(recorder))
 	}
 
 	return internal.NewFetcharr(syncImpl, events, opts...)

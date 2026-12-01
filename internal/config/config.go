@@ -80,6 +80,9 @@ type Config struct {
 	} `yaml:"ticker"`
 
 	MetricsAddr string `yaml:"metrics_addr" validate:"omitempty,tcp_addr"`
+
+	// HistoryFile is the path of a JSONL file each sync run is appended to.
+	HistoryFile string `yaml:"history_file" validate:"omitempty,filepath"`
 }
 
 func Validate(s any) error {

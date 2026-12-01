@@ -3,12 +3,14 @@ package internal
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/rs/zerolog/log"
 	"github.com/soerenschneider/fetcharr/internal/config"
 	"github.com/soerenschneider/fetcharr/internal/events"
+	"github.com/soerenschneider/fetcharr/internal/history"
 	"github.com/soerenschneider/fetcharr/internal/hooks"
 	"github.com/soerenschneider/fetcharr/internal/metrics"
 	"github.com/soerenschneider/fetcharr/internal/syncer"
@@ -17,6 +19,16 @@ import (
 
 const defaultSyncerTimeout = 12 * time.Hour
 const defaultCooldownDuration = 30 * time.Second
+
+type timeSource interface {
+	Now() time.Time
+}
+
+type defaultTimeSource struct{}
+
+func (t *defaultTimeSource) Now() time.Time {
+	return time.Now()
+}
 
 type Fetcharr struct {
 	syncer        syncer.Syncer
@@ -30,7 +42,13 @@ type Fetcharr struct {
 	// pending holds at most one queued sync, events arriving while a sync is already queued are coalesced into it.
 	pending chan struct{}
 
-	hooks hooks.HookExectuor
+	// triggers collects the distinct sources of the events covered by the next sync.
+	triggers   []string
+	triggersMu sync.Mutex
+
+	timeSource timeSource
+	hooks      hooks.HookExectuor
+	history    history.Recorder
 }
 
 type FetcharrOpts func(*Fetcharr) error
@@ -46,6 +64,7 @@ func NewFetcharr(syncer syncer.Syncer, events chan events.EventSyncRequest, opts
 		eventChan:     events,
 		pending:       make(chan struct{}, 1),
 		cooldownTimer: defaultCooldownDuration,
+		timeSource:    &defaultTimeSource{},
 	}
 
 	var errs error
@@ -88,6 +107,7 @@ func (r *Fetcharr) Start(ctx context.Context, wg *sync.WaitGroup) error {
 func (r *Fetcharr) handleEvent(event events.EventSyncRequest) {
 	metrics.EventsReceived.WithLabelValues(event.Source).Inc()
 	metrics.EventReceivedTimestamp.WithLabelValues(event.Source).SetToCurrentTime()
+	r.addTrigger(event.Source)
 
 	select {
 	case r.pending <- struct{}{}:
@@ -96,6 +116,22 @@ func (r *Fetcharr) handleEvent(event events.EventSyncRequest) {
 		metrics.EventsIgnored.WithLabelValues(event.Source).Inc()
 		log.Info().Str("event_source", event.Source).Msg("Sync already queued, coalescing event")
 	}
+}
+
+func (r *Fetcharr) addTrigger(source string) {
+	r.triggersMu.Lock()
+	defer r.triggersMu.Unlock()
+	if !slices.Contains(r.triggers, source) {
+		r.triggers = append(r.triggers, source)
+	}
+}
+
+func (r *Fetcharr) takeTriggers() []string {
+	r.triggersMu.Lock()
+	defer r.triggersMu.Unlock()
+	triggers := r.triggers
+	r.triggers = nil
+	return triggers
 }
 
 // syncLoop runs queued syncs one at a time, keeping at least cooldownTimer between them.
@@ -126,12 +162,12 @@ func (r *Fetcharr) syncLoop(ctx context.Context, wg *sync.WaitGroup) {
 		default:
 		}
 
-		r.runSync(ctx)
+		r.runSync(ctx, r.takeTriggers())
 		lastSyncFinished = time.Now()
 	}
 }
 
-func (r *Fetcharr) runSync(ctx context.Context) {
+func (r *Fetcharr) runSync(ctx context.Context, triggers []string) {
 	metrics.MostRecentSync.SetToCurrentTime()
 	ctx, cancel := context.WithTimeout(ctx, r.syncerTimeout)
 	defer cancel()
@@ -149,7 +185,7 @@ func (r *Fetcharr) runSync(ctx context.Context) {
 	}
 
 	log.Info().Msg("Starting sync")
-	timeStarted := time.Now()
+	timeStarted := r.timeSource.Now()
 	stats, err := r.syncer.Sync(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("Error while syncing")
@@ -158,6 +194,14 @@ func (r *Fetcharr) runSync(ctx context.Context) {
 		timeTotal := time.Since(timeStarted)
 		metrics.SyncTime.Set(timeTotal.Seconds())
 		log.Info().Msgf("Finished sync, transferred %d files (%s) in %v", stats.NumTransferredFiles, stats.TotalBytesReceivedHumanized, timeTotal)
+	}
+
+	if r.history != nil {
+		entry := history.NewEntry(r.syncer.Name(), triggers, timeStarted, r.timeSource.Now(), stats, err)
+		if err := r.history.Record(entry); err != nil {
+			metrics.HistoryErrors.Inc()
+			log.Error().Err(err).Msg("could not record sync history")
+		}
 	}
 
 	if r.hooks.HasHooksDefined() {
