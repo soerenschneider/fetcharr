@@ -9,8 +9,7 @@ func validConfig() *Config {
 	conf.Rsync.Host = "seedbox"
 	conf.Rsync.LocalDir = "/data/"
 	conf.Rsync.RemoteDir = "/downloads/"
-	conf.EventSourceImpl = []string{"webhook_server"}
-	conf.Webhook.Address = ":8080"
+	conf.Api.Address = ":8080"
 	return conf
 }
 
@@ -42,43 +41,71 @@ func TestValidateEventSources(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name:    "webhook_server with address",
+			name:    "api with address",
 			mutate:  func(conf *Config) {},
 			wantErr: false,
 		},
 		{
-			name:    "webhook_server without address",
-			mutate:  func(conf *Config) { conf.Webhook.Address = "" },
-			wantErr: true,
-		},
-		{
-			name:    "webhook_server with base url",
-			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "/fetcharr" },
+			name:    "no api",
+			mutate:  func(conf *Config) { conf.Api.Address = "" },
 			wantErr: false,
 		},
 		{
-			name:    "webhook_server base url without leading slash",
-			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "fetcharr" },
+			name: "api options without address",
+			mutate: func(conf *Config) {
+				conf.Api.Address = ""
+				conf.Api.Secret = "s3cr3t"
+			},
 			wantErr: true,
 		},
 		{
-			name:    "webhook_server base url with trailing slash",
-			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "/fetcharr/" },
-			wantErr: true,
-		},
-		{
-			name:    "webhook_server base url with mux wildcard",
-			mutate:  func(conf *Config) { conf.Webhook.BaseUrl = "/{x}" },
-			wantErr: true,
-		},
-		{
-			name:    "webhook_server with trusted proxies",
-			mutate:  func(conf *Config) { conf.Webhook.TrustedProxies = []string{"10.0.0.1", "192.168.0.0/16", "fd00::/8"} },
+			name:    "api with host and port",
+			mutate:  func(conf *Config) { conf.Api.Address = "127.0.0.1:9999" },
 			wantErr: false,
 		},
 		{
-			name:    "webhook_server with invalid trusted proxy",
-			mutate:  func(conf *Config) { conf.Webhook.TrustedProxies = []string{"proxy.local"} },
+			name:    "api address without port",
+			mutate:  func(conf *Config) { conf.Api.Address = "localhost" },
+			wantErr: true,
+		},
+		{
+			name:    "removed webhook_server section",
+			mutate:  func(conf *Config) { conf.RemovedWebhookServer = map[string]any{"address": ":9999"} },
+			wantErr: true,
+		},
+		{
+			name:    "removed webhook_server event source",
+			mutate:  func(conf *Config) { conf.EventSourceImpl = []string{"webhook_server"} },
+			wantErr: true,
+		},
+		{
+			name:    "api with base url",
+			mutate:  func(conf *Config) { conf.Api.BaseUrl = "/fetcharr" },
+			wantErr: false,
+		},
+		{
+			name:    "api base url without leading slash",
+			mutate:  func(conf *Config) { conf.Api.BaseUrl = "fetcharr" },
+			wantErr: true,
+		},
+		{
+			name:    "api base url with trailing slash",
+			mutate:  func(conf *Config) { conf.Api.BaseUrl = "/fetcharr/" },
+			wantErr: true,
+		},
+		{
+			name:    "api base url with mux wildcard",
+			mutate:  func(conf *Config) { conf.Api.BaseUrl = "/{x}" },
+			wantErr: true,
+		},
+		{
+			name:    "api with trusted proxies",
+			mutate:  func(conf *Config) { conf.Api.TrustedProxies = []string{"10.0.0.1", "192.168.0.0/16", "fd00::/8"} },
+			wantErr: false,
+		},
+		{
+			name:    "api with invalid trusted proxy",
+			mutate:  func(conf *Config) { conf.Api.TrustedProxies = []string{"proxy.local"} },
 			wantErr: true,
 		},
 		{

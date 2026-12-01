@@ -180,7 +180,7 @@ func TestSyncIsRecordedInHistory(t *testing.T) {
 	// events while syncing are covered by the follow-up sync, duplicates are only listed once
 	coalesced := metrics.EventsIgnored.WithLabelValues("kafka")
 	before := testutil.ToFloat64(coalesced)
-	sendEventFrom(t, eventChan, "webhook_server")
+	sendEventFrom(t, eventChan, "webhook")
 	sendEventFrom(t, eventChan, "kafka")
 	sendEventFrom(t, eventChan, "kafka")
 	deadline := time.Now().Add(time.Second)
@@ -195,7 +195,7 @@ func TestSyncIsRecordedInHistory(t *testing.T) {
 	expectSyncStart(t, s, time.Second)
 	s.release <- struct{}{}
 
-	for _, want := range [][]string{{"ticker"}, {"webhook_server", "kafka"}} {
+	for _, want := range [][]string{{"ticker"}, {"webhook", "kafka"}} {
 		select {
 		case entry := <-recorder.entries:
 			if !entry.Success || entry.Syncer != "fake" || !slices.Equal(entry.TriggeredBy, want) {

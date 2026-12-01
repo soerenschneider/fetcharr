@@ -26,7 +26,7 @@ func TestJsonlRecorder_Record(t *testing.T) {
 	started := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	finished := started.Add(90 * time.Second)
 
-	success := NewEntry("rsync", []string{"webhook_server"}, started, finished, &syncer.Stats{
+	success := NewEntry("rsync", []string{"webhook"}, started, finished, &syncer.Stats{
 		NumTransferredFiles:      2,
 		TotalTransferredFileSize: 2048,
 		Files:                    []string{"a.iso", "b.iso"},
@@ -46,7 +46,7 @@ func TestJsonlRecorder_Record(t *testing.T) {
 			FinishedAt:                    finished,
 			DurationS:                     90,
 			Syncer:                        "rsync",
-			TriggeredBy:                   []string{"webhook_server"},
+			TriggeredBy:                   []string{"webhook"},
 			Success:                       true,
 			NumTransferredFiles:           2,
 			TotalTransferredFileSizeBytes: 2048,

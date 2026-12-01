@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/soerenschneider/fetcharr/internal"
+	"github.com/soerenschneider/fetcharr/internal/apiserver"
 	"github.com/soerenschneider/fetcharr/internal/config"
 	"github.com/soerenschneider/fetcharr/internal/events"
 	"github.com/soerenschneider/fetcharr/internal/history"
@@ -36,6 +37,8 @@ type Deps struct {
 	// movable parts
 	syncImpl     syncer.Syncer
 	eventSources []events.EventSource
+	// apiServer is nil if the api is not configured
+	apiServer *apiserver.Server
 }
 
 const (
@@ -69,7 +72,11 @@ func main() {
 		log.Fatal().Err(err).Msg("invalid config")
 	}
 
-	// build deps
+	run(buildDeps(conf))
+}
+
+func buildDeps(conf *config.Config) *Deps {
+	var err error
 	deps := &Deps{}
 	deps.conf = *conf
 	deps.eventsChan = make(chan events.EventSyncRequest, 12)
@@ -96,12 +103,17 @@ func main() {
 		log.Fatal().Err(err).Msg("could not build runner")
 	}
 
-	deps.eventSources, err = buildEventSources(conf, historyReader)
+	deps.eventSources, err = buildEventSources(conf)
 	if err != nil {
 		log.Fatal().Err(err).Msg("could not build event sources")
 	}
 
-	run(deps)
+	deps.apiServer, err = buildApiServer(conf, historyReader)
+	if err != nil {
+		log.Fatal().Err(err).Msg("could not build api server")
+	}
+
+	return deps
 }
 
 func run(deps *Deps) {
@@ -114,6 +126,15 @@ func run(deps *Deps) {
 				log.Error().Err(err).Msg("listening on event source failed")
 			}
 		}(eventSource)
+	}
+
+	if deps.apiServer != nil {
+		go func() {
+			// requests a sync just like an event source, but is not one: it serves more than that
+			if err := deps.apiServer.Listen(ctx, deps.eventsChan, deps.wg); err != nil {
+				log.Fatal().Err(err).Msg("api server failed")
+			}
+		}()
 	}
 
 	sig := make(chan os.Signal, 1)

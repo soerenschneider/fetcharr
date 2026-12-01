@@ -56,7 +56,7 @@ generate:
 	go generate ./api/
 
 generate-check: generate
-	git diff --exit-code -- pkg/models pkg/client internal/events/webhook_server
+	git diff --exit-code -- pkg/models pkg/client internal/apiserver
 
 tidy:
 	go mod tidy

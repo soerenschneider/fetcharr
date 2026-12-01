@@ -1,4 +1,4 @@
-package webhook_server
+package apiserver
 
 import (
 	"fmt"
@@ -32,7 +32,7 @@ func parseTrustedProxies(proxies []string) ([]netip.Prefix, error) {
 	return prefixes, nil
 }
 
-func (s *WebhookServer) isTrustedProxy(addr netip.Addr) bool {
+func (s *Server) isTrustedProxy(addr netip.Addr) bool {
 	for _, prefix := range s.trustedProxies {
 		if prefix.Contains(addr) {
 			return true
@@ -44,7 +44,7 @@ func (s *WebhookServer) isTrustedProxy(addr netip.Addr) bool {
 // clientIP returns the address of the client. Forwarding headers can be set by anyone, so they are only honoured if
 // the request comes from a trusted proxy. X-Forwarded-For is read from the right, every proxy appends the address it
 // received the request from, and the first address that is not a trusted proxy is the client.
-func (s *WebhookServer) clientIP(r *http.Request) string {
+func (s *Server) clientIP(r *http.Request) string {
 	peer, err := peerAddr(r)
 	if err != nil {
 		return r.RemoteAddr

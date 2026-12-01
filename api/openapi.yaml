@@ -5,7 +5,7 @@ info:
   description: |
     Trigger syncs and read the sync history of fetcharr.
 
-    If a shared secret is configured (`webhook_server.secret`), requesting a sync requires it as bearer token:
+    If a shared secret is configured (`api.secret`), requesting a sync requires it as bearer token:
     `Authorization: Bearer <secret>`. All other operations are public.
   version: v1
   license:
@@ -86,7 +86,7 @@ components:
     sharedSecret:
       type: http
       scheme: bearer
-      description: The shared secret configured in `webhook_server.secret`.
+      description: The shared secret configured in `api.secret`.
 
   responses:
     BadRequest:

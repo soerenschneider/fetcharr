@@ -1,6 +1,6 @@
 ---
-package: webhook_server
-output: ../internal/events/webhook_server/server.gen.go
+package: apiserver
+output: ../internal/apiserver/server.gen.go
 generate:
   std-http-server: true
   strict-server: true

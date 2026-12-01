@@ -2,8 +2,10 @@ package config
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -36,7 +38,7 @@ type Config struct {
 
 	Hooks []HookConfigContainer `yaml:"hooks"`
 
-	EventSourceImpl []string `yaml:"events_impl" validate:"omitempty,dive,oneof=kafka rabbitmq webhook_server ticker"`
+	EventSourceImpl []string `yaml:"events_impl" validate:"omitempty,dive,oneof=kafka rabbitmq ticker"`
 	Kafka           struct {
 		// Mandatory options
 		Brokers []string `yaml:"brokers" validate:"dive,required"`
@@ -65,21 +67,22 @@ type Config struct {
 		TlsKeyFile  string `yaml:"tls_key_file" validate:"required_with=TlsCertFile,omitempty,file"`
 	} `yaml:"rabbitmq"`
 
-	Webhook struct {
-		// Mandatory options
-		Address string `yaml:"address"`
+	// Api serves requesting syncs, the sync history and /healthz over HTTP.
+	Api struct {
+		Address string `yaml:"address" validate:"required_with=Secret BaseUrl TrustedProxies TlsCertFile TlsKeyFile,omitempty,hostname_port"`
 
-		// Advanced options
+		// Secret is required to request a sync, if set.
 		Secret string `yaml:"secret"`
 		// BaseUrl is a path prefix the API is served under, e.g. when running behind a reverse proxy.
 		BaseUrl string `yaml:"base_url" validate:"omitempty,startswith=/,endsnotwith=/,excludesall=?#{} "`
 		// TrustedProxies may set X-Forwarded-For and X-Real-IP.
 		TrustedProxies []string `yaml:"trusted_proxies" validate:"dive,ip|cidr"`
-		// Deprecated: the endpoint is fixed now, only kept to fail loudly instead of silently ignoring it.
-		Path        string `yaml:"path"`
-		TlsCertFile string `yaml:"tls_cert_file" validate:"required_unless=TlsKeyFile '',omitempty,filepath"`
-		TlsKeyFile  string `yaml:"tls_key_file" validate:"required_unless=TlsCertFile '',omitempty,filepath"`
-	} `yaml:"webhook_server"`
+		TlsCertFile    string   `yaml:"tls_cert_file" validate:"required_with=TlsKeyFile,omitempty,filepath"`
+		TlsKeyFile     string   `yaml:"tls_key_file" validate:"required_with=TlsCertFile,omitempty,filepath"`
+	} `yaml:"api"`
+
+	// RemovedWebhookServer is only kept to point old configs to Api instead of failing with an unknown key.
+	RemovedWebhookServer any `yaml:"webhook_server"`
 
 	Ticker struct {
 		IntervalSeconds int `yaml:"interval_s" validate:"omitempty,gt=300"`
@@ -101,7 +104,25 @@ func Validate(s any) error {
 	if err != nil {
 		return err
 	}
+	if conf, ok := s.(*Config); ok {
+		if err := checkRemovedOptions(conf); err != nil {
+			return err
+		}
+	}
 	return validate.Struct(s)
+}
+
+// checkRemovedOptions explains how to migrate options that are gone, generic validation errors would not.
+func checkRemovedOptions(conf *Config) error {
+	if conf.RemovedWebhookServer != nil {
+		return errors.New("webhook_server has been replaced by the top-level api section: move address, secret, base_url, " +
+			"trusted_proxies and the tls options there, path is gone as the endpoint is POST /api/v1/sync")
+	}
+	if slices.Contains(conf.EventSourceImpl, "webhook_server") {
+		return errors.New("the webhook_server event source has been removed from events_impl, syncs are requested " +
+			"via POST /api/v1/sync of the api section")
+	}
+	return nil
 }
 
 // eventSourcesValidator checks that each enabled event source has its mandatory options set.
@@ -128,8 +149,6 @@ func eventSourcesValidator(sl validator.StructLevel) {
 				require(impl, "RabbitMq.Username", conf.RabbitMq.Username, conf.RabbitMq.Username == "")
 				require(impl, "RabbitMq.Password", conf.RabbitMq.Password, conf.RabbitMq.Password == "")
 			}
-		case "webhook_server":
-			require(impl, "Webhook.Address", conf.Webhook.Address, conf.Webhook.Address == "")
 		case "ticker":
 			require(impl, "Ticker.IntervalSeconds", conf.Ticker.IntervalSeconds, conf.Ticker.IntervalSeconds == 0)
 		}

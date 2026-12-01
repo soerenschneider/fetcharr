@@ -1,5 +1,5 @@
 // Package api holds fetcharr's OpenAPI spec. The client and models in pkg/client and the server in
-// internal/events/webhook_server are generated from it, run `go generate ./api/` after changing it.
+// internal/apiserver are generated from it, run `go generate ./api/` after changing it.
 package api
 
 import (

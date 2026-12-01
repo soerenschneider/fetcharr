@@ -24,7 +24,7 @@ func New(address string, opts ...ClientOption) (*ClientWithResponses, error) {
 	return NewClientWithResponses(strings.TrimSuffix(address, "/")+BasePath, opts...)
 }
 
-// WithSecret authenticates requests with the shared secret configured in webhook_server.secret. Only requesting a sync
+// WithSecret authenticates requests with the shared secret configured in api.secret. Only requesting a sync
 // requires it.
 func WithSecret(secret string) ClientOption {
 	return WithRequestEditorFn(func(_ context.Context, req *http.Request) error {

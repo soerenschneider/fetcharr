@@ -1,4 +1,4 @@
-package webhook_server
+package apiserver
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ const (
 	maxHistoryLimit     = 1000
 )
 
-type WebhookServer struct {
+type Server struct {
 	address   string
 	eventChan chan events.EventSyncRequest
 
@@ -47,16 +47,16 @@ type WebhookServer struct {
 }
 
 // the server implements the operations defined in api/openapi.yaml
-var _ StrictServerInterface = (*WebhookServer)(nil)
+var _ StrictServerInterface = (*Server)(nil)
 
-type WebhookServerOpts func(*WebhookServer) error
+type ServerOpts func(*Server) error
 
-func New(address string, opts ...WebhookServerOpts) (*WebhookServer, error) {
+func New(address string, opts ...ServerOpts) (*Server, error) {
 	if len(address) == 0 {
 		return nil, errors.New("empty address provided")
 	}
 
-	w := &WebhookServer{
+	w := &Server{
 		address: address,
 	}
 
@@ -70,11 +70,11 @@ func New(address string, opts ...WebhookServerOpts) (*WebhookServer, error) {
 	return w, errs
 }
 
-func (w *WebhookServer) IsTLSConfigured() bool {
+func (w *Server) IsTLSConfigured() bool {
 	return len(w.certFile) > 0 && len(w.keyFile) > 0
 }
 
-func (s *WebhookServer) handler() (http.Handler, error) {
+func (s *Server) handler() (http.Handler, error) {
 	specBasePath, err := api.BasePath()
 	if err != nil {
 		return nil, err
@@ -103,7 +103,7 @@ func (s *WebhookServer) handler() (http.Handler, error) {
 	return root, nil
 }
 
-func (s *WebhookServer) handleHealthz(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -120,7 +120,7 @@ func (s *WebhookServer) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("ok\n"))
 }
 
-func (s *WebhookServer) RequestSync(ctx context.Context, _ RequestSyncRequestObject) (RequestSyncResponseObject, error) {
+func (s *Server) RequestSync(ctx context.Context, _ RequestSyncRequestObject) (RequestSyncResponseObject, error) {
 	if s.shutdownOngoing.Load() {
 		return RequestSync503JSONResponse{UnavailableJSONResponse{Message: "server is shutting down"}}, nil
 	}
@@ -142,7 +142,7 @@ func (s *WebhookServer) RequestSync(ctx context.Context, _ RequestSyncRequestObj
 	}
 }
 
-func (s *WebhookServer) GetHistory(_ context.Context, request GetHistoryRequestObject) (GetHistoryResponseObject, error) {
+func (s *Server) GetHistory(_ context.Context, request GetHistoryRequestObject) (GetHistoryResponseObject, error) {
 	if s.history == nil {
 		return GetHistory404JSONResponse{Message: "sync history is not enabled"}, nil
 	}
@@ -164,7 +164,7 @@ func (s *WebhookServer) GetHistory(_ context.Context, request GetHistoryRequestO
 	return GetHistory200JSONResponse{Entries: entries}, nil
 }
 
-func (s *WebhookServer) GetOpenApiSpec(_ context.Context, _ GetOpenApiSpecRequestObject) (GetOpenApiSpecResponseObject, error) {
+func (s *Server) GetOpenApiSpec(_ context.Context, _ GetOpenApiSpecRequestObject) (GetOpenApiSpecResponseObject, error) {
 	return GetOpenApiSpec200ApplicationyamlResponse{
 		Body:          bytes.NewReader(api.Spec),
 		ContentLength: int64(len(api.Spec)),
@@ -192,14 +192,14 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	}
 }
 
-func (w *WebhookServer) Listen(ctx context.Context, eventChan chan events.EventSyncRequest, wg *sync.WaitGroup) error {
+func (w *Server) Listen(ctx context.Context, eventChan chan events.EventSyncRequest, wg *sync.WaitGroup) error {
 	wg.Add(1)
 	defer wg.Done()
 
 	w.eventChan = eventChan
 
 	if w.secretHash == nil {
-		log.Warn().Msg("No secret configured for webhook_server, anyone who can reach it can trigger syncs")
+		log.Warn().Msg("No secret configured for the api, anyone who can reach it can trigger syncs")
 	}
 
 	handler, err := w.handler()
@@ -221,11 +221,11 @@ func (w *WebhookServer) Listen(ctx context.Context, eventChan chan events.EventS
 	go func() {
 		if w.IsTLSConfigured() {
 			if err := server.ListenAndServeTLS(w.certFile, w.keyFile); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				errChan <- fmt.Errorf("can not start webhook_server server: %w", err)
+				errChan <- fmt.Errorf("can not start api server: %w", err)
 			}
 		} else {
 			if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				errChan <- fmt.Errorf("can not start webhook_server server: %w", err)
+				errChan <- fmt.Errorf("can not start api server: %w", err)
 			}
 		}
 	}()
@@ -234,7 +234,7 @@ func (w *WebhookServer) Listen(ctx context.Context, eventChan chan events.EventS
 	case <-ctx.Done():
 		w.shutdownOngoing.Store(true)
 
-		log.Info().Msg("Stopping webhook_server server")
+		log.Info().Msg("Stopping api server")
 		// ctx is already cancelled, give in-flight requests a moment to finish
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

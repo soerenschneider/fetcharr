@@ -1,4 +1,4 @@
-package webhook_server
+package apiserver
 
 import (
 	"net/http/httptest"
@@ -103,7 +103,7 @@ func TestClientIP(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var opts []WebhookServerOpts
+			var opts []ServerOpts
 			if len(tt.trusted) > 0 {
 				opts = append(opts, WithTrustedProxies(tt.trusted))
 			}

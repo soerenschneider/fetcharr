@@ -1,4 +1,4 @@
-package webhook_server
+package apiserver
 
 import (
 	"crypto/sha256"
@@ -10,8 +10,8 @@ import (
 	"github.com/soerenschneider/fetcharr/internal/history"
 )
 
-func WithTLS(certFile, keyFile string) func(w *WebhookServer) error {
-	return func(w *WebhookServer) error {
+func WithTLS(certFile, keyFile string) func(w *Server) error {
+	return func(w *Server) error {
 		if len(certFile) == 0 {
 			return errors.New("empty certfile")
 		}
@@ -27,8 +27,8 @@ func WithTLS(certFile, keyFile string) func(w *WebhookServer) error {
 }
 
 // WithSecret requires requests to send the shared secret as bearer token.
-func WithSecret(secret string) func(w *WebhookServer) error {
-	return func(w *WebhookServer) error {
+func WithSecret(secret string) func(w *Server) error {
+	return func(w *Server) error {
 		if len(secret) == 0 {
 			return errors.New("empty secret")
 		}
@@ -40,8 +40,8 @@ func WithSecret(secret string) func(w *WebhookServer) error {
 }
 
 // WithBaseUrl serves the API under a path prefix, e.g. "/fetcharr" serves POST /fetcharr/api/v1/sync.
-func WithBaseUrl(baseUrl string) func(w *WebhookServer) error {
-	return func(w *WebhookServer) error {
+func WithBaseUrl(baseUrl string) func(w *Server) error {
+	return func(w *Server) error {
 		if !strings.HasPrefix(baseUrl, "/") || path.Clean(baseUrl) != baseUrl || baseUrl == "/" {
 			return fmt.Errorf("invalid base url %q, must start with a slash and not end with one", baseUrl)
 		}
@@ -56,8 +56,8 @@ func WithBaseUrl(baseUrl string) func(w *WebhookServer) error {
 }
 
 // WithTrustedProxies honours X-Forwarded-For and X-Real-IP for requests from these IPs or CIDRs.
-func WithTrustedProxies(proxies []string) func(w *WebhookServer) error {
-	return func(w *WebhookServer) error {
+func WithTrustedProxies(proxies []string) func(w *Server) error {
+	return func(w *Server) error {
 		if len(proxies) == 0 {
 			return errors.New("empty trusted proxies")
 		}
@@ -72,8 +72,8 @@ func WithTrustedProxies(proxies []string) func(w *WebhookServer) error {
 }
 
 // WithHistory serves the sync history.
-func WithHistory(reader history.Reader) func(w *WebhookServer) error {
-	return func(w *WebhookServer) error {
+func WithHistory(reader history.Reader) func(w *Server) error {
+	return func(w *Server) error {
 		if reader == nil {
 			return errors.New("empty history reader")
 		}

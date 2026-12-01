@@ -3,7 +3,7 @@
 ## Adding the webhook script
 
 Download the example script [here](contrib/invoke-webhook.sh) that calls fetcharr's webhook endpoint via curl.
-You'll need to edit the file to set the host and, if you configured `webhook_server.secret`, the secret.
+You'll need to edit the file to set the host and, if you configured `api.secret`, the secret.
 
 ```bash
 $ sudo curl -o /usr/local/bin/invoke-fetcharr-webhook https://github.com/soerenschneider/fetcharr/blob/main/contrib/invoke-webhook.sh

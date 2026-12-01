@@ -1,9 +1,9 @@
 #!/usr/bin/sh
 
 HOST="your-fileserver.tld"
-# must match webhook_server.base_url in fetcharr's config, e.g. "/fetcharr", leave empty if not configured
+# must match api.base_url in fetcharr's config, e.g. "/fetcharr", leave empty if not configured
 BASE_URL=""
-# must match webhook_server.secret in fetcharr's config, leave empty if no secret is configured
+# must match api.secret in fetcharr's config, leave empty if no secret is configured
 SECRET=""
 
 curl --connect-timeout 5 \

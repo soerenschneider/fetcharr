@@ -1,4 +1,4 @@
-package webhook_server
+package apiserver
 
 import (
 	"context"
@@ -27,7 +27,7 @@ func (f *fakeHistory) Latest(limit int) ([]models.HistoryEntry, error) {
 }
 
 // startServer serves the API and returns a generated client for it.
-func startServer(t *testing.T, eventChan chan events.EventSyncRequest, clientOpts []client.ClientOption, opts ...WebhookServerOpts) (*client.ClientWithResponses, *httptest.Server) {
+func startServer(t *testing.T, eventChan chan events.EventSyncRequest, clientOpts []client.ClientOption, opts ...ServerOpts) (*client.ClientWithResponses, *httptest.Server) {
 	t.Helper()
 
 	server, err := New(":0", opts...)
@@ -108,7 +108,7 @@ func TestUnknownRoutes(t *testing.T) {
 func TestSecret(t *testing.T) {
 	const secret = "s3cr3t"
 	eventChan := make(chan events.EventSyncRequest, 10)
-	serverOpts := []WebhookServerOpts{WithSecret(secret), WithHistory(&fakeHistory{})}
+	serverOpts := []ServerOpts{WithSecret(secret), WithHistory(&fakeHistory{})}
 	ctx := context.Background()
 
 	header := func(value string) client.ClientOption {
@@ -219,11 +219,11 @@ func TestGetHistory(t *testing.T) {
 	}
 }
 
-func withFakeHistory(h *fakeHistory) []WebhookServerOpts {
+func withFakeHistory(h *fakeHistory) []ServerOpts {
 	if h == nil {
 		return nil
 	}
-	return []WebhookServerOpts{WithHistory(h)}
+	return []ServerOpts{WithHistory(h)}
 }
 
 // rawQuery overrides the query, to send what the typed client can not.

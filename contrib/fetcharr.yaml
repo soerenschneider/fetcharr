@@ -30,7 +30,7 @@ syncer_impl: rsync
 ticker:
   interval_s: 14000
 
-webhook_server:
+api:
   address: :9999
   secret: change-me
 

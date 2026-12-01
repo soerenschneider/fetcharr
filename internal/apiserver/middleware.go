@@ -1,4 +1,4 @@
-package webhook_server
+package apiserver
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 type remoteAddrKey struct{}
 
 // withRemoteAddr makes the client's address available to the strict handlers, which do not get the request.
-func (s *WebhookServer) withRemoteAddr(next http.Handler) http.Handler {
+func (s *Server) withRemoteAddr(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), remoteAddrKey{}, s.clientIP(r))
 		next.ServeHTTP(w, r.WithContext(ctx))
@@ -30,7 +30,7 @@ func remoteAddr(ctx context.Context) string {
 // requireSecret rejects requests to operations with a security requirement in the spec, i.e. requesting a sync, if
 // they lack the shared secret. Without a configured secret, everything is public. It runs before the generated
 // handlers so unauthenticated requests learn nothing about parameter validation.
-func (s *WebhookServer) requireSecret(next http.Handler, basePath string) (http.Handler, error) {
+func (s *Server) requireSecret(next http.Handler, basePath string) (http.Handler, error) {
 	if s.secretHash == nil {
 		return next, nil
 	}
