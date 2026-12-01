@@ -9,9 +9,10 @@ ARG TARGETARCH
 
 WORKDIR /src
 COPY . .
+
 # Same flags as the release binaries built with the Makefile.
 RUN GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
-    make compile VERSION="${VERSION}" COMMIT_HASH="${COMMIT_HASH}" OUTPUT=/fetcharr
+    make generate && make compile VERSION="${VERSION}" COMMIT_HASH="${COMMIT_HASH}" OUTPUT=/fetcharr
 
 
 FROM alpine:3.22.0
