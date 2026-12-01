@@ -14,16 +14,16 @@ var (
 		Name:      "sync_seconds",
 	})
 
-	HookRuns = promauto.NewGaugeVec(prometheus.GaugeOpts{
+	HookRuns = promauto.NewCounterVec(prometheus.CounterOpts{
 		Namespace: namespace,
 		Subsystem: runnerSubsystem,
 		Name:      "hook_runs_total",
 	}, []string{"type", "name"})
 
-	HookError = promauto.NewGaugeVec(prometheus.GaugeOpts{
+	HookError = promauto.NewCounterVec(prometheus.CounterOpts{
 		Namespace: namespace,
 		Subsystem: runnerSubsystem,
-		Name:      "hook_error_total",
+		Name:      "hook_errors_total",
 	}, []string{"type", "name"})
 
 	MostRecentSync = promauto.NewGauge(prometheus.GaugeOpts{
@@ -32,7 +32,7 @@ var (
 		Name:      "sync_timestamp_seconds",
 	})
 
-	RunnerErrors = promauto.NewGaugeVec(prometheus.GaugeOpts{
+	RunnerErrors = promauto.NewCounterVec(prometheus.CounterOpts{
 		Namespace: namespace,
 		Subsystem: runnerSubsystem,
 		Name:      "sync_errors_total",
