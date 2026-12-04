@@ -18,7 +18,7 @@ RUN GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
     make compile VERSION="${VERSION}" COMMIT_HASH="${COMMIT_HASH}" OUTPUT=/fetcharr
 
 
-FROM alpine:3.22.0
+FROM alpine:3.25.0
 
 RUN adduser -D fetcharr
 
