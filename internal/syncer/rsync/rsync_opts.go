@@ -48,3 +48,18 @@ func RemoteShell(shell string) func(r *Rsync) error {
 		return nil
 	}
 }
+
+// Chmod sets the permissions of new files with rsync's --chmod syntax, e.g. "Dug=rwx,Fug=rw,o=rX". Without --perms,
+// rsync creates new files with the source's permissions, limited by the umask or the destination's default ACL. A
+// restrictive source mode (0600) therefore locks every group out, even with a default ACL in place. Existing files
+// are not changed.
+func Chmod(spec string) RsyncOpt {
+	return func(r *Rsync) error {
+		if len(spec) == 0 {
+			return errors.New("empty chmod spec supplied")
+		}
+
+		r.args = append(r.args, "--chmod="+spec)
+		return nil
+	}
+}

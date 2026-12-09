@@ -14,6 +14,7 @@ func TestOptsArgsAreNotQuoted(t *testing.T) {
 		{name: "exclude", opt: Exclude("*.part"), want: "--exclude=*.part"},
 		{name: "remote shell", opt: RemoteShell("ssh -p 2222"), want: "--rsh=ssh -p 2222"},
 		{name: "bandwidth limit", opt: BandwidthLimit("10m"), want: "--bwlimit=10m"},
+		{name: "chmod", opt: Chmod("Dug=rwx,Fug=rw,o=rX"), want: "--chmod=Dug=rwx,Fug=rw,o=rX"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

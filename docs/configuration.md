@@ -25,6 +25,14 @@
 | `ExcludePattern`    | The pattern for excluding files during synchronization.              | `"exclude"`             | String               | Yes         |
 | `RemoveSourceFiles` | Flag to remove source files after successful sync.                   | `"remove_source_files"` | Boolean              | Yes         |
 | `RemoteShell`       | The remote shell command (optional). Can be used to set ssh options. | `"remote_shell"`        | String               | Yes         |
+| `Chmod`             | Permissions of new files in rsync's `--chmod` syntax, see below.     | `"chmod"`               | String               | Yes         |
+
+#### Chmod
+fetcharr runs rsync without `--perms`, so new files and directories get the permissions of the source, limited by
+fetcharr's umask or, if `local_dir` has one, by its default ACL. A file that is `0600` on the remote host is therefore
+only readable by fetcharr's user, even if the umask or default ACL would allow more. `chmod` sets the permissions
+instead, e.g. `Dug=rwx,Fug=rw,o=rX` for a group-writable library (`D` applies to directories, `F` to files). The umask
+and default ACL still apply on top. Existing files are not changed.
 
 ## Sync History
 If `history_file` is set, fetcharr appends one JSON object per sync run to that file. The directory must exist; the file

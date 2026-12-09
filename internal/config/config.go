@@ -31,6 +31,8 @@ type Config struct {
 		ExcludePattern    string `yaml:"exclude"`
 		RemoveSourceFiles bool   `yaml:"remove_source_files"`
 		RemoteShell       string `yaml:"remote_shell"`
+		// Chmod sets the permissions of new files, as rsync --chmod, instead of copying the source's.
+		Chmod string `yaml:"chmod" validate:"excludes= "`
 	} `yaml:"rsync"`
 
 	Timeout       time.Duration `yaml:"timeout" validate:"duration"`

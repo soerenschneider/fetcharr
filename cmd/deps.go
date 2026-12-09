@@ -76,5 +76,9 @@ func buildRsync(conf *config.Config) (*rsync.Rsync, error) {
 		opts = append(opts, rsync.RemoteShell(conf.Rsync.RemoteShell))
 	}
 
+	if len(conf.Rsync.Chmod) > 0 {
+		opts = append(opts, rsync.Chmod(conf.Rsync.Chmod))
+	}
+
 	return rsync.New(conf.Rsync.Host, conf.Rsync.RemoteDir, conf.Rsync.LocalDir, opts...)
 }
