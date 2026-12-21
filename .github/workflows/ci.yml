@@ -28,7 +28,7 @@ jobs:
         run: make fmt-check vet
       - name: Generated code is up to date
         run: make generate-check
-      - uses: golangci/golangci-lint-action@v9.3.0
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
           # renovate: datasource=github-releases depName=golangci/golangci-lint
           version: v2.15.0
